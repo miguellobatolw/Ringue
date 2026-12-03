@@ -1,0 +1,2890 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ringue — Gestão de Ginásio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#151513;
+    --paper:#FAFAF6;
+    --lime:#C6F135;
+    --lime-dim:#9CBE28;
+    --line:#26261F;
+    --chalk-red:#E85C4A;
+    --panel:#1F1F1A;
+    --panel-2:#242420;
+    --muted:#8C8C7F;
+    --white:#FDFDF9;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{overflow-x:hidden; width:100%;}
+  body{
+    background:var(--ink);
+    color:var(--white);
+    font-family:'Inter',sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+    width:100%;
+  }
+  .display{font-family:'Bebas Neue',sans-serif; letter-spacing:0.02em;}
+  .mono{font-family:'JetBrains Mono',monospace;}
+
+  /* ===== NAV BETWEEN VIEWS (prototype only) ===== */
+  .proto-switch{
+    position:fixed; top:16px; right:16px; z-index:999;
+    display:flex; gap:8px; background:var(--panel); padding:6px; border-radius:100px;
+    border:1px solid var(--line);
+  }
+  .proto-switch button{
+    background:transparent; border:none; color:var(--muted);
+    font-family:'Inter'; font-size:12px; font-weight:600;
+    padding:8px 16px; border-radius:100px; cursor:pointer;
+    transition:all .2s;
+  }
+  .proto-switch button.active{background:var(--lime); color:var(--ink);}
+
+  .view{display:none;}
+  .view.active{display:block;}
+  #login.view.active{display:flex;}
+
+  /* ============================================
+     VIEW 1 — PAINEL DO GERENTE
+     ============================================ */
+  #manager{min-height:100vh; display:flex;}
+
+  .sidebar{
+    width:220px; flex-shrink:0; background:var(--panel);
+    border-right:1px solid var(--line); padding:28px 20px;
+    display:flex; flex-direction:column; gap:32px;
+  }
+  .brand{display:flex; align-items:center; gap:10px;}
+  .brand-mark{
+    width:34px; height:34px; background:var(--lime); border-radius:8px;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Bebas Neue'; font-size:20px; color:var(--ink);
+  }
+  .brand-name{font-family:'Bebas Neue'; font-size:22px; letter-spacing:0.03em;}
+  .brand-sub{font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.1em; margin-top:-4px;}
+
+  .user-badge{
+    display:none; justify-content:space-between; align-items:center;
+    background:var(--panel-2); border:1px solid var(--line); border-radius:10px;
+    padding:10px 12px; margin-top:-16px;
+  }
+  .user-badge-email{
+    font-size:11px; color:var(--muted); overflow:hidden; text-overflow:ellipsis;
+    white-space:nowrap; max-width:120px;
+  }
+  .user-badge-logout{
+    font-size:11px; font-weight:700; color:var(--chalk-red); cursor:pointer; flex-shrink:0; margin-left:8px;
+  }
+  .user-badge-logout:hover{text-decoration:underline;}
+
+  .nav-group{display:flex; flex-direction:column; gap:2px;}
+  .nav-label{font-size:10px; text-transform:uppercase; letter-spacing:0.12em; color:var(--muted); padding:0 12px; margin-bottom:8px;}
+  .nav-item{
+    display:flex; align-items:center; gap:10px;
+    padding:10px 12px; border-radius:8px; font-size:14px; font-weight:500;
+    color:var(--muted); cursor:pointer; transition:all .15s;
+  }
+  .nav-item:hover{color:var(--white); background:var(--panel-2);}
+  .nav-item.active{color:var(--ink); background:var(--lime); font-weight:700;}
+  .nav-icon{width:16px; text-align:center; font-size:14px;}
+
+  .main{flex:1; padding:28px 36px; max-width:1180px;}
+  .page-head{display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:28px;}
+  .page-title{font-family:'Bebas Neue'; font-size:36px; letter-spacing:0.02em;}
+  .page-date{font-size:13px; color:var(--muted); margin-top:2px;}
+  .btn-primary{
+    background:var(--lime); color:var(--ink); border:none;
+    padding:11px 20px; border-radius:8px; font-weight:700; font-size:13px;
+    cursor:pointer; transition:transform .15s;
+  }
+  .btn-primary:hover{transform:translateY(-1px);}
+
+  /* stat cards */
+  .stats-row{display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:28px;}
+  .stats-row-3{grid-template-columns:repeat(3,1fr);}
+  .stat-card{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:20px;
+  }
+  .stat-label{font-size:11px; text-transform:uppercase; letter-spacing:0.08em; color:var(--muted); margin-bottom:10px;}
+  .stat-value{font-family:'Bebas Neue'; font-size:38px; line-height:1;}
+  .stat-value.lime{color:var(--lime);}
+  .stat-value.red{color:var(--chalk-red);}
+  .stat-delta{font-size:12px; margin-top:8px; font-weight:600;}
+  .stat-delta.up{color:var(--lime);}
+  .stat-delta.down{color:var(--chalk-red);}
+
+  /* two column layout */
+  .grid-2{display:grid; grid-template-columns:1.3fr 1fr; gap:16px;}
+  .card{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:22px;
+  }
+  .card-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;}
+  .card-title{font-size:15px; font-weight:700;}
+  .card-link{font-size:12px; color:var(--lime); cursor:pointer; font-weight:600;}
+
+  /* lead/member rows */
+  .member-row{
+    display:flex; align-items:center; gap:12px;
+    padding:12px 0; border-bottom:1px solid var(--line);
+  }
+  .member-row:last-child{border-bottom:none;}
+  .avatar{
+    width:38px; height:38px; border-radius:50%; background:var(--panel-2);
+    display:flex; align-items:center; justify-content:center;
+    font-size:13px; font-weight:700; color:var(--lime); flex-shrink:0;
+    border:1px solid var(--line);
+  }
+  .member-info{flex:1; min-width:0;}
+  .member-name{font-size:14px; font-weight:600;}
+  .member-meta{font-size:12px; color:var(--muted); margin-top:1px;}
+  .tag{
+    font-size:10px; padding:3px 8px; border-radius:100px; font-weight:700;
+    text-transform:uppercase; letter-spacing:0.03em;
+  }
+  .tag.warn{background:rgba(232,92,74,0.15); color:var(--chalk-red);}
+  .tag.ok{background:rgba(198,241,53,0.15); color:var(--lime);}
+  .tag.neutral{background:var(--panel-2); color:var(--muted);}
+  .dias-chips{display:flex; flex-wrap:wrap; gap:8px;}
+  .dia-chip{cursor:pointer;}
+  .dia-chip input{position:absolute; opacity:0; pointer-events:none;}
+  .dia-chip span{
+    display:inline-block; padding:8px 12px; border-radius:100px; font-size:12px; font-weight:600;
+    background:var(--ink); border:1px solid var(--line); color:var(--muted);
+  }
+  .dia-chip input:checked + span{background:var(--lime); border-color:var(--lime); color:var(--ink);}
+  .socio-check-row{
+    display:flex; align-items:center; gap:10px; padding:8px 0;
+    border-bottom:1px solid var(--line); font-size:13px;
+  }
+  .socio-check-row:last-child{border-bottom:none;}
+  .socio-check-row input[type="checkbox"]{width:16px; height:16px; accent-color:var(--lime); flex-shrink:0;}
+  .socio-check-row.cheia-disabled{opacity:0.4;}
+
+  .plano-ex-row{
+    display:flex; align-items:center; gap:12px; padding:12px 0;
+    border-bottom:1px solid var(--line); cursor:grab;
+  }
+  .plano-ex-row:last-child{border-bottom:none;}
+  .plano-ex-row.dragging{opacity:0.4;}
+  .plano-ex-row.drag-over{border-top:2px solid var(--lime);}
+  .plano-ex-handle{color:var(--muted); font-size:16px; flex-shrink:0; user-select:none;}
+  .plano-ex-info{flex:1; min-width:0;}
+  .plano-ex-nome{font-weight:600; font-size:14px;}
+  .plano-ex-meta{font-size:12px; color:var(--muted); margin-top:2px;}
+  .client-plano-row{
+    display:flex; align-items:center; gap:12px; padding:12px 0;
+    border-bottom:1px solid var(--line);
+  }
+  .client-plano-row:last-child{border-bottom:none;}
+  .client-plano-num{
+    width:26px; height:26px; border-radius:50%; background:var(--lime); color:var(--ink);
+    display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12px; flex-shrink:0;
+  }
+
+  /* schedule list */
+  .class-row{
+    display:flex; align-items:center; gap:14px; padding:12px 0;
+    border-bottom:1px solid var(--line);
+  }
+  .class-row:last-child{border-bottom:none;}
+  .class-time{font-family:'JetBrains Mono'; font-size:13px; color:var(--lime); width:52px; flex-shrink:0; font-weight:700;}
+  .class-info{flex:1;}
+  .class-name{font-size:14px; font-weight:600;}
+  .class-meta{font-size:12px; color:var(--muted);}
+  .class-fill{font-size:12px; font-family:'JetBrains Mono'; color:var(--muted);}
+
+  /* link generator card */
+  .link-generator{
+    background:linear-gradient(135deg, var(--panel-2), var(--panel));
+    border:1px solid var(--line); border-radius:12px; padding:22px; margin-top:16px;
+  }
+  .link-box{
+    display:flex; align-items:center; gap:10px; margin-top:14px;
+    background:var(--ink); border:1px solid var(--line); border-radius:8px;
+    padding:12px 14px;
+  }
+  .link-url{font-family:'JetBrains Mono'; font-size:12px; color:var(--lime); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .btn-copy{
+    background:var(--lime); color:var(--ink); border:none; padding:7px 14px;
+    border-radius:6px; font-size:11px; font-weight:700; cursor:pointer; flex-shrink:0;
+  }
+
+  /* ============================================
+     VIEW 2 — PORTAL DO CLIENTE (link pessoal)
+     ============================================ */
+  #client{
+    min-height:100vh; background:var(--ink);
+    display:flex; justify-content:center; padding:40px 16px 80px;
+  }
+  .client-wrap{width:100%; max-width:480px;}
+
+  .client-header{text-align:center; margin-bottom:28px;}
+  .client-gym-mark{
+    width:44px; height:44px; background:var(--lime); border-radius:10px;
+    display:flex; align-items:center; justify-content:center; margin:0 auto 14px;
+    font-family:'Bebas Neue'; font-size:26px; color:var(--ink);
+  }
+  .client-greeting{font-family:'Bebas Neue'; font-size:32px; letter-spacing:0.02em;}
+  .client-sub{font-size:13px; color:var(--muted); margin-top:4px;}
+
+  /* chalk-style stat block */
+  .chalk-panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:16px;
+    padding:26px 22px; margin-bottom:16px; position:relative; overflow:hidden;
+  }
+  .chalk-panel::before{
+    content:''; position:absolute; top:0; left:0; right:0; height:3px;
+    background:repeating-linear-gradient(90deg, var(--lime), var(--lime) 8px, transparent 8px, transparent 16px);
+    opacity:0.6;
+  }
+  .chalk-label{font-size:11px; text-transform:uppercase; letter-spacing:0.1em; color:var(--muted); margin-bottom:14px;}
+  .chalk-grid{display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;}
+  .chalk-stat{text-align:center;}
+  .chalk-num{font-family:'Bebas Neue'; font-size:34px; line-height:1; color:var(--white);}
+  .chalk-num.lime{color:var(--lime);}
+  .chalk-unit{font-size:11px; color:var(--muted); margin-top:4px;}
+  .chalk-diff{font-size:11px; font-weight:700; margin-top:6px;}
+  .chalk-diff.up{color:var(--lime);}
+  .chalk-diff.down{color:var(--chalk-red);}
+
+  /* progress log entries */
+  .log-entry{
+    display:flex; gap:14px; padding:14px 0; border-bottom:1px solid var(--line);
+  }
+  .log-entry:last-child{border-bottom:none;}
+  .log-date{
+    font-family:'JetBrains Mono'; font-size:11px; color:var(--muted);
+    width:48px; flex-shrink:0; padding-top:2px;
+  }
+  .log-body{flex:1;}
+  .log-title{font-size:14px; font-weight:600;}
+  .log-detail{font-size:12px; color:var(--muted); margin-top:2px;}
+  .log-badge{
+    display:inline-block; font-size:10px; font-weight:700; padding:2px 8px;
+    border-radius:100px; background:rgba(198,241,53,0.15); color:var(--lime);
+    margin-top:6px;
+  }
+
+  /* input form for client to log data */
+  .form-row{margin-bottom:14px;}
+  .form-label{font-size:12px; font-weight:600; color:var(--muted); margin-bottom:6px; display:block;}
+  .form-input{
+    width:100%; background:var(--ink); border:1px solid var(--line);
+    border-radius:8px; padding:12px 14px; color:var(--white); font-size:15px;
+    font-family:'Inter';
+  }
+  .form-input:focus{outline:none; border-color:var(--lime);}
+  .form-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+  .btn-block{
+    width:100%; background:var(--lime); color:var(--ink); border:none;
+    padding:15px; border-radius:10px; font-weight:800; font-size:14px;
+    cursor:pointer; margin-top:6px; transition:transform .15s;
+  }
+  .btn-block:hover{transform:translateY(-1px);}
+
+  .section-title{
+    font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em;
+    color:var(--muted); margin:28px 0 14px;
+  }
+
+  /* ============================================
+     MOBILE ADAPTATION (< 900px)
+     ============================================ */
+  @media(max-width:900px){
+    #manager{display:block; padding-bottom:74px;}
+    .sidebar{display:none;}
+    .main{padding:16px; padding-top:20px; max-width:100%;}
+    .page-head{flex-direction:column; align-items:stretch; gap:14px;}
+    .page-head .btn-primary{width:100%;}
+    .page-title{font-size:28px;}
+    .stats-row, .stats-row-3{grid-template-columns:1fr 1fr; gap:10px;}
+    .stat-value{font-size:28px;}
+    .grid-2{grid-template-columns:1fr; gap:16px;}
+    .toolbar{flex-direction:column; align-items:stretch;}
+    .search-input, .filter-select{width:100%;}
+
+    .proto-switch{
+      position:fixed; top:8px; left:50%; right:auto;
+      transform:translateX(-50%);
+      max-width:calc(100vw - 24px);
+      flex-wrap:wrap; justify-content:center;
+    }
+    .proto-switch button{padding:7px 12px; font-size:11px;}
+
+    /* bottom tab bar replaces sidebar nav */
+    .bottom-nav{
+      display:flex; position:fixed; bottom:0; left:0; right:0; z-index:900;
+      background:var(--panel); border-top:1px solid var(--line);
+      padding:6px 2px calc(6px + env(safe-area-inset-bottom));
+      overflow-x:auto;
+    }
+    .bottom-nav-item{
+      flex:1 0 auto; min-width:64px; display:flex; flex-direction:column; align-items:center;
+      gap:3px; padding:6px 4px; color:var(--muted); font-size:9px; font-weight:600;
+      text-transform:uppercase; letter-spacing:0.03em; cursor:pointer; border-radius:8px;
+    }
+    .bottom-nav-item .nav-icon{font-size:17px; width:auto;}
+    .bottom-nav-item.active{color:var(--lime);}
+
+    /* tables become stacked cards */
+    .data-table thead{display:none;}
+    .data-table, .data-table tbody, .data-table tr, .data-table td{display:block; width:100%;}
+    .data-table tr{
+      background:var(--panel); border:1px solid var(--line); border-radius:12px;
+      padding:14px; margin-bottom:10px;
+    }
+    .data-table td{
+      border-bottom:none; padding:5px 0; font-size:13px;
+    }
+    .data-table td:before{
+      content:attr(data-label); display:block; font-size:10px; text-transform:uppercase;
+      letter-spacing:0.06em; color:var(--muted); margin-bottom:2px;
+    }
+    .data-table td:first-child:before{display:none;}
+    .data-table td:last-child{padding-top:10px; display:flex; gap:8px;}
+    .card[style*="padding:0"]{padding:0 !important;}
+    .card table.data-table{padding:10px;}
+
+    .instructor-grid{grid-template-columns:1fr;}
+
+    /* modals become full-screen sheets on mobile */
+    .modal-overlay{padding:0; align-items:flex-end;}
+    .modal-box{
+      max-width:100%; width:100%; max-height:92vh; border-radius:20px 20px 0 0;
+      padding:22px 18px calc(22px + env(safe-area-inset-bottom));
+    }
+    .form-grid{grid-template-columns:1fr;}
+
+    .toast{bottom:84px; max-width:calc(100vw - 40px); text-align:center;}
+  }
+
+  @media(max-width:420px){
+    .stats-row{grid-template-columns:1fr 1fr;}
+    .stats-row-3{grid-template-columns:1fr;}
+    .page-title{font-size:24px;}
+  }
+
+  /* ============================================
+     CRM TABS SYSTEM
+     ============================================ */
+  .tab-page{display:none;}
+  .tab-page.active{display:block;}
+  .main{max-width:1280px;}
+
+  .toolbar{display:flex; gap:10px; align-items:center; margin-bottom:20px; flex-wrap:wrap;}
+  .search-input{
+    flex:1; min-width:180px; background:var(--panel); border:1px solid var(--line);
+    border-radius:8px; padding:10px 14px; color:var(--white); font-size:13px; font-family:'Inter';
+  }
+  .search-input:focus{outline:none; border-color:var(--lime);}
+  .filter-select{
+    background:var(--panel); border:1px solid var(--line); border-radius:8px;
+    padding:10px 12px; color:var(--white); font-size:13px; font-family:'Inter'; cursor:pointer;
+  }
+  .btn-ghost{
+    background:transparent; border:1px solid var(--line); color:var(--white);
+    padding:10px 16px; border-radius:8px; font-weight:600; font-size:13px; cursor:pointer;
+  }
+  .btn-ghost:hover{border-color:var(--lime); color:var(--lime);}
+  .btn-danger{
+    background:transparent; border:1px solid var(--chalk-red); color:var(--chalk-red);
+    padding:6px 10px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;
+  }
+  .btn-icon-small{
+    background:var(--panel-2); border:1px solid var(--line); color:var(--white);
+    padding:6px 10px; border-radius:6px; font-size:11px; font-weight:600; cursor:pointer; margin-right:4px;
+  }
+  .btn-icon-small:hover{border-color:var(--lime); color:var(--lime);}
+
+  .data-table{width:100%; border-collapse:collapse;}
+  .data-table th{
+    text-align:left; font-size:10px; text-transform:uppercase; letter-spacing:0.08em;
+    color:var(--muted); padding:10px 12px; border-bottom:1px solid var(--line);
+  }
+  .data-table td{
+    padding:12px; border-bottom:1px solid var(--line); font-size:13px; vertical-align:middle;
+  }
+  .data-table tr:last-child td{border-bottom:none;}
+  .data-table tr:hover td{background:var(--panel-2);}
+  .empty-state{
+    text-align:center; padding:48px 20px; color:var(--muted); font-size:13px;
+  }
+
+  /* modal */
+  .modal-overlay{
+    display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:1000;
+    align-items:center; justify-content:center; padding:20px;
+  }
+  .modal-overlay.active{display:flex;}
+  .modal-box{
+    background:var(--panel); border:1px solid var(--line); border-radius:16px;
+    padding:26px; width:100%; max-width:440px; max-height:90vh; overflow-y:auto;
+  }
+  .modal-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;}
+  .modal-title{font-family:'Bebas Neue'; font-size:24px; letter-spacing:0.02em;}
+  .modal-close{
+    background:var(--panel-2); border:none; color:var(--muted); width:28px; height:28px;
+    border-radius:8px; cursor:pointer; font-size:16px; line-height:1;
+  }
+  .modal-close:hover{color:var(--white);}
+  .modal-actions{display:flex; gap:10px; margin-top:20px;}
+  .modal-actions .btn-block{margin-top:0;}
+  .form-select{
+    width:100%; background:var(--ink); border:1px solid var(--line);
+    border-radius:8px; padding:12px 14px; color:var(--white); font-size:14px;
+    font-family:'Inter';
+  }
+  .form-select:focus{outline:none; border-color:var(--lime);}
+  .form-textarea{
+    width:100%; background:var(--ink); border:1px solid var(--line);
+    border-radius:8px; padding:12px 14px; color:var(--white); font-size:14px;
+    font-family:'Inter'; resize:vertical; min-height:70px;
+  }
+  .form-textarea:focus{outline:none; border-color:var(--lime);}
+
+  .toast{
+    position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px);
+    background:var(--lime); color:var(--ink); padding:12px 22px; border-radius:100px;
+    font-weight:700; font-size:13px; z-index:2000; opacity:0; pointer-events:none;
+    transition:all .25s;
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+
+  .msg-log{
+    display:flex; gap:12px; padding:14px 0; border-bottom:1px solid var(--line);
+  }
+  .msg-log:last-child{border-bottom:none;}
+  .msg-channel{
+    font-size:10px; font-weight:700; text-transform:uppercase; padding:3px 8px;
+    border-radius:100px; background:var(--panel-2); color:var(--muted); flex-shrink:0; height:fit-content;
+  }
+  .instructor-card{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:18px; display:flex; align-items:center; gap:14px;
+  }
+  .instructor-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:14px;}
+
+  /* ============================================
+     VIEW 0 — LOGIN
+     ============================================ */
+  #login{
+    min-height:100vh; display:flex; align-items:center; justify-content:center;
+    padding:24px;
+  }
+  @media(max-width:900px){
+    #login{padding-top:70px;}
+  }
+  .login-wrap{width:100%; max-width:380px;}
+  .login-header{text-align:center; margin-bottom:32px;}
+  .login-mark{
+    width:52px; height:52px; background:var(--lime); border-radius:12px;
+    display:flex; align-items:center; justify-content:center; margin:0 auto 16px;
+    font-family:'Bebas Neue'; font-size:30px; color:var(--ink);
+  }
+  .login-title{font-family:'Bebas Neue'; font-size:34px; letter-spacing:0.02em;}
+  .login-sub{font-size:13px; color:var(--muted); margin-top:4px;}
+
+  .login-card{
+    background:var(--panel); border:1px solid var(--line); border-radius:16px;
+    padding:28px 24px;
+  }
+  .btn-google{
+    width:100%; background:var(--white); color:var(--ink); border:none;
+    padding:14px; border-radius:10px; font-weight:700; font-size:14px;
+    cursor:pointer; display:flex; align-items:center; justify-content:center; gap:10px;
+    transition:transform .15s;
+  }
+  .btn-google:hover{transform:translateY(-1px);}
+  .google-g{
+    width:18px; height:18px; flex-shrink:0;
+  }
+
+  .login-divider{
+    display:flex; align-items:center; gap:12px; margin:20px 0;
+    font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:0.08em;
+  }
+  .login-divider::before, .login-divider::after{
+    content:''; flex:1; height:1px; background:var(--line);
+  }
+
+  .login-toggle{
+    display:flex; gap:4px; background:var(--ink); border-radius:10px; padding:4px;
+    margin-bottom:20px;
+  }
+  .login-toggle button{
+    flex:1; background:transparent; border:none; color:var(--muted);
+    padding:9px; border-radius:8px; font-size:13px; font-weight:600; cursor:pointer;
+    font-family:'Inter'; transition:all .15s;
+  }
+  .login-toggle button.active{background:var(--panel-2); color:var(--white);}
+
+  .login-forgot{
+    text-align:right; font-size:12px; color:var(--muted); margin-top:8px; cursor:pointer;
+  }
+  .login-forgot:hover{color:var(--lime);}
+  .login-error{
+    background:rgba(232,92,74,0.12); border:1px solid var(--chalk-red); color:var(--chalk-red);
+    font-size:12px; padding:10px 12px; border-radius:8px; margin-top:12px;
+  }
+
+  .login-footer{
+    text-align:center; font-size:13px; color:var(--muted); margin-top:20px;
+  }
+  .login-footer a{color:var(--lime); text-decoration:none; font-weight:600;}
+  .proto-switch{display:none !important;}
+  .login-error.info{background:rgba(198,241,53,0.12); color:var(--lime);}
+</style>
+</head>
+<body>
+
+<div class="proto-switch">
+  <button class="active" onclick="showView('login', this)">Login</button>
+  <button onclick="showView('manager', this)">Painel Gerente</button>
+  <button onclick="showView('client', this)">Portal Cliente</button>
+</div>
+
+<!-- ============================================
+     VIEW 0 — LOGIN
+     ============================================ -->
+<div id="login" class="view active">
+  <div class="login-wrap">
+    <div class="login-header">
+      <div class="login-mark">R</div>
+      <div class="login-title">RINGUE</div>
+      <div class="login-sub">Entra para gerir o teu ginásio</div>
+    </div>
+
+    <div class="login-card">
+      <button class="btn-google" onclick="handleGoogleLogin()">
+        <svg class="google-g" viewBox="0 0 48 48">
+          <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.7-6.1 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l6-6C34.6 5.1 29.6 3 24 3 12.4 3 3 12.4 3 24s9.4 21 21 21 21-9.4 21-21c0-1.2-.1-2.4-.4-3.5z"/>
+          <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.6 15.8 18.9 13 24 13c3.1 0 5.8 1.1 8 3l6-6C34.6 5.1 29.6 3 24 3 16.3 3 9.7 7.4 6.3 14.7z"/>
+          <path fill="#4CAF50" d="M24 45c5.5 0 10.4-1.9 14.2-5.1l-6.6-5.6C29.5 36.1 26.9 37 24 37c-5.2 0-9.6-3.3-11.2-8l-6.6 5.1C9.6 40.5 16.3 45 24 45z"/>
+          <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.2 4.2-4.1 5.6l6.6 5.6C41.5 36 45 30.5 45 24c0-1.2-.1-2.4-.4-3.5z"/>
+        </svg>
+        Continuar com Google
+      </button>
+
+      <div class="login-divider">ou com email</div>
+
+      <div class="login-toggle">
+        <button class="active" onclick="toggleAuth('entrar', this)">Entrar</button>
+        <button onclick="toggleAuth('criar', this)">Criar conta</button>
+      </div>
+
+      <div class="form-row">
+        <label class="form-label">Email</label>
+        <input class="form-input" type="email" id="loginEmail" placeholder="oteu@email.com">
+      </div>
+      <div class="form-row" style="margin-bottom:0;">
+        <label class="form-label">Palavra-passe</label>
+        <input class="form-input" type="password" id="loginPassword" placeholder="••••••••">
+      </div>
+      <div class="login-forgot" id="forgotLink" onclick="handleForgotPassword()" style="cursor:pointer;">Esqueceste-te da palavra-passe?</div>
+      <div class="login-error" id="loginError" style="display:none;"></div>
+
+      <button class="btn-block" id="authSubmit" onclick="handleLoginSubmit()">Entrar</button>
+    </div>
+
+    <div class="login-footer">
+      És um sócio à procura do teu link de evolução? <a href="#" onclick="showView('client', document.querySelector('.proto-switch button:nth-child(3)')); return false;">Pede ao teu ginásio</a>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================
+     VIEW 1 — PAINEL DO GERENTE
+     ============================================ -->
+<div id="manager" class="view active">
+  <div class="bottom-nav" id="bottomNav">
+    <div class="bottom-nav-item active" data-tab="dashboard" onclick="showTabMobile('dashboard', this)"><span class="nav-icon">▣</span>Painel</div>
+    <div class="bottom-nav-item" data-tab="socios" onclick="showTabMobile('socios', this)"><span class="nav-icon">◈</span>Sócios</div>
+    <div class="bottom-nav-item" data-tab="horarios" onclick="showTabMobile('horarios', this)"><span class="nav-icon">▤</span>Horários</div>
+    <div class="bottom-nav-item" data-tab="planos" onclick="showTabMobile('planos', this)"><span class="nav-icon">✎</span>Planos</div>
+    <div class="bottom-nav-item" data-tab="pagamentos" onclick="showTabMobile('pagamentos', this)"><span class="nav-icon">€</span>Pagam.</div>
+    <div class="bottom-nav-item" data-tab="comunicacao" onclick="showTabMobile('comunicacao', this)"><span class="nav-icon">✉</span>Msgs</div>
+    <div class="bottom-nav-item" data-tab="instrutores" onclick="showTabMobile('instrutores', this)"><span class="nav-icon">◐</span>Equipa</div>
+    <div class="bottom-nav-item" data-tab="ginasio" onclick="showTabMobile('ginasio', this)"><span class="nav-icon">⚙</span>Ginásio</div>
+  </div>
+  <div class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">R</div>
+      <div>
+        <div class="brand-name">RINGUE</div>
+        <div class="brand-sub" id="cfgNomeLabel">Ginásio Central</div>
+      </div>
+    </div>
+
+    <div class="user-badge" id="userBadge">
+      <div class="user-badge-email" id="userBadgeEmail">—</div>
+      <div class="user-badge-logout" onclick="handleLogout()">Sair</div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Visão Geral</div>
+      <div class="nav-item active" data-tab="dashboard" onclick="showTab('dashboard', this)"><span class="nav-icon">▣</span> Dashboard</div>
+      <div class="nav-item" data-tab="socios" onclick="showTab('socios', this)"><span class="nav-icon">◈</span> Sócios</div>
+      <div class="nav-item" data-tab="horarios" onclick="showTab('horarios', this)"><span class="nav-icon">▤</span> Horários</div>
+      <div class="nav-item" data-tab="planos" onclick="showTab('planos', this)"><span class="nav-icon">✎</span> Planos de Treino</div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Negócio</div>
+      <div class="nav-item" data-tab="pagamentos" onclick="showTab('pagamentos', this)"><span class="nav-icon">€</span> Pagamentos</div>
+      <div class="nav-item" data-tab="comunicacao" onclick="showTab('comunicacao', this)"><span class="nav-icon">✉</span> Comunicação</div>
+      <div class="nav-item" data-tab="instrutores" onclick="showTab('instrutores', this)"><span class="nav-icon">◐</span> Instrutores</div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Definições</div>
+      <div class="nav-item" data-tab="ginasio" onclick="showTab('ginasio', this)"><span class="nav-icon">⚙</span> Ginásio</div>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <!-- ===== TAB: DASHBOARD ===== -->
+    <div class="tab-page active" id="tab-dashboard">
+      <div class="page-head">
+        <div>
+          <div class="page-title">Dashboard</div>
+          <div class="page-date" id="dashDate">Quinta-feira, 20 de Agosto</div>
+        </div>
+        <button class="btn-primary" onclick="showTab('socios', document.querySelector('[data-tab=socios]')); openSocioModal();">+ Novo Sócio</button>
+      </div>
+
+      <div class="stats-row" id="dashStats"></div>
+
+      <div class="card" id="dashAlertsCard" style="margin-bottom:20px;">
+        <div id="dashAlerts"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">Sócios em risco</div>
+            <div class="card-link" onclick="showTab('socios', document.querySelector('[data-tab=socios]'))">Ver todos</div>
+          </div>
+          <div id="dashRiskList"></div>
+
+          <div class="link-generator">
+            <div class="card-title" style="margin-bottom:4px;">Link de evolução pessoal</div>
+            <div style="font-size:12px; color:var(--muted); margin-bottom:10px;">Gera um link único para um sócio registar peso, medidas e treinos — sem precisar de criar conta.</div>
+            <select class="form-select" id="dashLinkSocioSelect" onchange="atualizarDashLink()" style="margin-bottom:10px;"></select>
+            <div class="link-box">
+              <span class="link-url" id="dashLinkUrl">—</span>
+              <button class="btn-copy" onclick="copiarDashLink(this)">Copiar</button>
+              <button class="btn-icon-small" style="margin-left:6px;" onclick="previsualizarPortalSocio(document.getElementById('dashLinkSocioSelect').value)">Ver</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">Aulas de hoje</div>
+            <div class="card-link" onclick="showTab('horarios', document.querySelector('[data-tab=horarios]'))">Horário completo</div>
+          </div>
+          <div id="dashClassList"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: SÓCIOS ===== -->
+    <div class="tab-page" id="tab-socios">
+      <div class="page-head">
+        <div>
+          <div class="page-title">Sócios</div>
+          <div class="page-date" id="sociosCount">0 sócios</div>
+        </div>
+        <button class="btn-primary" onclick="openSocioModal()">+ Novo Sócio</button>
+      </div>
+      <div class="toolbar">
+        <input class="search-input" id="socioSearch" placeholder="Pesquisar sócio por nome..." oninput="renderSocios()">
+        <select class="filter-select" id="socioFilterStatus" onchange="renderSocios()">
+          <option value="">Todos os estados</option>
+          <option value="ativo">Ativo</option>
+          <option value="risco">Em risco</option>
+          <option value="atraso">Pagamento em atraso</option>
+          <option value="inativo">Inativo</option>
+        </select>
+      </div>
+      <div class="card" style="padding:0;">
+        <table class="data-table">
+          <thead>
+            <tr><th>Nome</th><th>Plano</th><th>Última visita</th><th>Estado</th><th></th></tr>
+          </thead>
+          <tbody id="sociosTableBody"></tbody>
+        </table>
+        <div class="empty-state" id="sociosEmpty" style="display:none;">Nenhum sócio encontrado.</div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: HORÁRIOS ===== -->
+    <div class="tab-page" id="tab-horarios">
+      <div class="page-head">
+        <div>
+          <div class="page-title">Horários</div>
+          <div class="page-date">Grelha de aulas semanal</div>
+        </div>
+        <button class="btn-primary" onclick="openClasseModal()">+ Nova Aula</button>
+      </div>
+      <div class="card" style="padding:0;">
+        <table class="data-table">
+          <thead>
+            <tr><th>Hora</th><th>Aula</th><th>Dias</th><th>Instrutor</th><th>Ocupação</th><th></th></tr>
+          </thead>
+          <tbody id="horariosTableBody"></tbody>
+        </table>
+        <div class="empty-state" id="horariosEmpty" style="display:none;">Nenhuma aula agendada.</div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: PLANOS DE TREINO ===== -->
+    <div class="tab-page" id="tab-planos">
+      <div class="page-head">
+        <div>
+          <div class="page-title">Planos de Treino</div>
+          <div class="page-date">Área do PT — monta o plano e arrasta para reordenar</div>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:20px;">
+        <div class="form-row" style="margin-bottom:0;">
+          <label class="form-label">Sócio</label>
+          <select class="form-select" id="planoSocioSelect" onchange="renderPlanoTreino()"></select>
+        </div>
+      </div>
+
+      <div id="planoSemSocios" class="empty-state" style="display:none;">Ainda não há sócios registados. Cria um sócio primeiro.</div>
+
+      <div id="planoConteudo" style="display:none;">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">Exercícios do plano</div>
+            <div class="card-link" style="cursor:default; color:var(--muted); font-size:11px;">Arrasta ⠿ para reordenar</div>
+          </div>
+          <div id="planoExerciciosLista"></div>
+          <div class="empty-state" id="planoExerciciosEmpty" style="display:none;">Ainda não há exercícios neste plano.</div>
+        </div>
+
+        <div class="card" style="margin-top:16px; background:var(--panel);">
+          <div class="card-title" style="margin-bottom:14px;">Adicionar exercício</div>
+          <div class="form-row">
+            <label class="form-label">Grupo muscular</label>
+            <select class="form-select" id="planoExGrupo" onchange="atualizarListaExercicios()"></select>
+          </div>
+          <div class="form-grid">
+            <div class="form-row">
+              <label class="form-label">Exercício</label>
+              <select class="form-select" id="planoExSelect" onchange="alternarExercicioPersonalizado()"></select>
+            </div>
+            <div class="form-row">
+              <label class="form-label">Séries × Reps</label>
+              <select class="form-select" id="planoExSeriesRepsSelect" onchange="alternarSeriesRepsPersonalizado()"></select>
+            </div>
+          </div>
+          <div class="form-row" id="planoExSeriesRepsPersonalizadoWrap" style="display:none;">
+            <label class="form-label">Séries × Reps (personalizado)</label>
+            <input class="form-input" id="planoExSeriesReps" placeholder="Ex: 5x5 ou 3x até à falha">
+          </div>
+          <div class="form-row" id="planoExNomePersonalizadoWrap" style="display:none;">
+            <label class="form-label">Nome do exercício</label>
+            <input class="form-input" id="planoExNome" placeholder="Escreve o nome do exercício">
+          </div>
+          <div class="form-row" style="margin-bottom:0;">
+            <label class="form-label">Notas (opcional)</label>
+            <input class="form-input" id="planoExNota" placeholder="Ex: cadência lenta na descida">
+          </div>
+          <button class="btn-block" style="margin-top:14px;" onclick="adicionarExercicioPlano()">+ Adicionar ao plano</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: PAGAMENTOS ===== -->
+    <div class="tab-page" id="tab-pagamentos">
+      <div class="page-head">
+        <div>
+          <div class="page-title">Pagamentos</div>
+          <div class="page-date" id="pagamentosSummary">Resumo mensal</div>
+        </div>
+        <button class="btn-primary" onclick="openPagamentoModal()">+ Registar Pagamento</button>
+      </div>
+      <div class="stats-row stats-row-3" id="pagamentosStats"></div>
+      <div class="card" style="padding:0;">
+        <table class="data-table">
+          <thead>
+            <tr><th>Sócio</th><th>Valor</th><th>Data</th><th>Estado</th><th></th></tr>
+          </thead>
+          <tbody id="pagamentosTableBody"></tbody>
+        </table>
+        <div class="empty-state" id="pagamentosEmpty" style="display:none;">Nenhum pagamento registado.</div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: COMUNICAÇÃO ===== -->
+    <div class="tab-page" id="tab-comunicacao">
+      <div class="page-head">
+        <div>
+          <div class="page-title">Comunicação</div>
+          <div class="page-date">Mensagens enviadas aos sócios</div>
+        </div>
+        <button class="btn-primary" onclick="openMensagemModal()">+ Nova Mensagem</button>
+      </div>
+      <div class="card">
+        <div id="comunicacaoList"></div>
+        <div class="empty-state" id="comunicacaoEmpty" style="display:none;">Ainda não enviaste nenhuma mensagem.</div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: INSTRUTORES ===== -->
+    <div class="tab-page" id="tab-instrutores">
+      <div class="page-head">
+        <div>
+          <div class="page-title">Instrutores</div>
+          <div class="page-date" id="instrutoresCount">0 instrutores</div>
+        </div>
+        <button class="btn-primary" onclick="openInstrutorModal()">+ Novo Instrutor</button>
+      </div>
+      <div class="instructor-grid" id="instrutoresGrid"></div>
+      <div class="empty-state" id="instrutoresEmpty" style="display:none;">Nenhum instrutor registado.</div>
+    </div>
+
+    <!-- ===== TAB: GINÁSIO (Definições) ===== -->
+    <div class="tab-page" id="tab-ginasio">
+      <div class="page-head">
+        <div>
+          <div class="page-title">Ginásio</div>
+          <div class="page-date">Definições gerais</div>
+        </div>
+      </div>
+      <div class="card" style="max-width:480px;">
+        <div class="form-row">
+          <label class="form-label">Nome do ginásio</label>
+          <input class="form-input" id="cfgNome" placeholder="Ginásio Central">
+        </div>
+        <div class="form-row">
+          <label class="form-label">Morada</label>
+          <input class="form-input" id="cfgMorada" placeholder="Rua Exemplo, 123, Lisboa">
+        </div>
+        <div class="form-row">
+          <label class="form-label">Contacto</label>
+          <input class="form-input" id="cfgContacto" placeholder="+351 900 000 000">
+        </div>
+        <div class="form-row" style="margin-bottom:0;">
+          <label class="form-label">Preço da mensalidade padrão (€)</label>
+          <input class="form-input" type="number" id="cfgPreco" placeholder="35">
+        </div>
+        <button class="btn-block" onclick="saveGinasioConfig()">Guardar definições</button>
+      </div>
+
+      <div class="section-title">Dados</div>
+      <div class="card" style="max-width:480px; display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn-ghost" onclick="exportBackup()">Exportar backup (JSON)</button>
+        <button class="btn-ghost" onclick="document.getElementById('importFile').click()">Importar backup</button>
+        <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importBackup(event)">
+        <button class="btn-danger" style="padding:10px 16px; font-size:13px;" onclick="resetAllData()">Apagar todos os dados</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== MODAL: SÓCIO ===== -->
+<div class="modal-overlay" id="modalSocio">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title" id="modalSocioTitle">Novo Sócio</div>
+      <button class="modal-close" onclick="closeModal('modalSocio')">✕</button>
+    </div>
+    <input type="hidden" id="socioId">
+    <div class="form-row">
+      <label class="form-label">Nome completo</label>
+      <input class="form-input" id="socioNome" placeholder="Ex: Marta Teixeira">
+    </div>
+    <div class="form-row">
+      <label class="form-label">WhatsApp / Telemóvel</label>
+      <input class="form-input" id="socioContacto" placeholder="Ex: 912345678">
+    </div>
+    <div class="form-row">
+      <label class="form-label">Plano</label>
+      <select class="form-select" id="socioPlano">
+        <option>Plano Mensal</option>
+        <option>Plano Trimestral</option>
+        <option>Plano Anual</option>
+        <option>Aula Avulso</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label class="form-label">Data da última visita</label>
+      <input class="form-input" type="date" id="socioUltimaVisita">
+    </div>
+    <div class="form-row" id="socioAulasWrap" style="display:none;">
+      <label class="form-label">Aulas em que está inscrito</label>
+      <div id="socioAulasLista" style="font-size:13px; color:var(--muted);"></div>
+    </div>
+    <div class="form-row" style="margin-bottom:0;">
+      <div style="font-size:12px; color:var(--muted);">O estado (Ativo / Em risco / Atraso / Inativo) é calculado automaticamente com base na última visita e nos pagamentos — não precisas de o definir à mão.</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-block" onclick="saveSocio()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL: AULA ===== -->
+<div class="modal-overlay" id="modalClasse">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title" id="modalClasseTitle">Nova Aula</div>
+      <button class="modal-close" onclick="closeModal('modalClasse')">✕</button>
+    </div>
+    <input type="hidden" id="classeId">
+    <div class="form-grid">
+      <div class="form-row">
+        <label class="form-label">Hora</label>
+        <input class="form-input" type="time" id="classeHora">
+      </div>
+      <div class="form-row">
+        <label class="form-label">Vagas totais</label>
+        <input class="form-input" type="number" id="classeVagas" placeholder="16" onchange="atualizarContagemClasse()">
+      </div>
+    </div>
+    <div class="form-row">
+      <label class="form-label">Dias da semana</label>
+      <div class="dias-chips" id="classeDias"></div>
+    </div>
+    <div class="form-row">
+      <label class="form-label">Nome da aula</label>
+      <input class="form-input" id="classeNome" placeholder="Ex: CrossTraining">
+    </div>
+    <div class="form-row">
+      <label class="form-label">Instrutor</label>
+      <select class="form-select" id="classeInstrutor"></select>
+    </div>
+    <div class="form-row" style="margin-bottom:0;">
+      <label class="form-label">Sócios inscritos (<span id="classeInscritosCount">0</span>/<span id="classeVagasCount">0</span>)</label>
+      <div id="classeSociosLista" style="max-height:220px; overflow-y:auto; background:var(--ink); border:1px solid var(--line); border-radius:8px; padding:8px 12px;"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-block" onclick="saveClasse()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL: PRESENÇAS ===== -->
+<div class="modal-overlay" id="modalPresenca">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title" id="presencaTitulo">Presenças</div>
+      <button class="modal-close" onclick="closeModal('modalPresenca')">✕</button>
+    </div>
+    <div class="form-row">
+      <label class="form-label">Data da aula</label>
+      <input class="form-input" type="date" id="presencaData" onchange="renderListaPresencas()">
+    </div>
+    <div class="form-row" style="margin-bottom:0;">
+      <label class="form-label">Quem veio? (<span id="presencaContagem">0</span> presentes)</label>
+      <div id="presencaLista" style="max-height:260px; overflow-y:auto; background:var(--ink); border:1px solid var(--line); border-radius:8px; padding:8px 12px;"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-block" onclick="guardarPresencas()">Guardar presenças</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL: PAGAMENTO ===== -->
+<div class="modal-overlay" id="modalPagamento">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title">Registar Pagamento</div>
+      <button class="modal-close" onclick="closeModal('modalPagamento')">✕</button>
+    </div>
+    <div class="form-row">
+      <label class="form-label">Sócio</label>
+      <select class="form-select" id="pagamentoSocio"></select>
+    </div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label class="form-label">Valor (€)</label>
+        <input class="form-input" type="number" id="pagamentoValor" placeholder="35">
+      </div>
+      <div class="form-row">
+        <label class="form-label">Data</label>
+        <input class="form-input" type="date" id="pagamentoData">
+      </div>
+    </div>
+    <div class="form-row" style="margin-bottom:0;">
+      <label class="form-label">Estado</label>
+      <select class="form-select" id="pagamentoEstado">
+        <option value="pago">Pago</option>
+        <option value="atraso">Em atraso</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-block" onclick="savePagamento()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL: MENSAGEM ===== -->
+<div class="modal-overlay" id="modalMensagem">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title">Nova Mensagem</div>
+      <button class="modal-close" onclick="closeModal('modalMensagem')">✕</button>
+    </div>
+    <div class="form-row">
+      <label class="form-label">Destinatário</label>
+      <select class="form-select" id="mensagemDestino">
+        <option value="Todos os sócios">Todos os sócios</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label class="form-label">Canal</label>
+      <select class="form-select" id="mensagemCanal">
+        <option>Email</option>
+        <option>SMS</option>
+        <option>WhatsApp</option>
+      </select>
+    </div>
+    <div class="form-row" style="margin-bottom:0;">
+      <label class="form-label">Mensagem</label>
+      <textarea class="form-textarea" id="mensagemTexto" placeholder="Escreve a tua mensagem..."></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-block" onclick="saveMensagem()">Enviar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL: INSTRUTOR ===== -->
+<div class="modal-overlay" id="modalInstrutor">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title">Novo Instrutor</div>
+      <button class="modal-close" onclick="closeModal('modalInstrutor')">✕</button>
+    </div>
+    <input type="hidden" id="instrutorId">
+    <div class="form-row">
+      <label class="form-label">Nome</label>
+      <input class="form-input" id="instrutorNome" placeholder="Ex: Bruno Alves">
+    </div>
+    <div class="form-row" style="margin-bottom:0;">
+      <label class="form-label">Especialidade</label>
+      <input class="form-input" id="instrutorEspecialidade" placeholder="Ex: CrossTraining, Boxe">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-block" onclick="saveInstrutor()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ============================================
+     VIEW 2 — PORTAL DO CLIENTE (via link pessoal)
+     ============================================ -->
+<div id="client" class="view">
+  <div class="client-wrap">
+    <div id="clientNotFound" style="display:none;">
+      <div class="client-header">
+        <div class="client-gym-mark">R</div>
+        <div class="client-greeting">Link não encontrado</div>
+        <div class="client-sub">Este link de evolução não é válido ou já não existe. Pede um novo ao teu ginásio.</div>
+      </div>
+    </div>
+
+    <div id="clientContent" style="display:none;">
+      <div class="client-header">
+        <div class="client-gym-mark">R</div>
+        <div class="client-greeting" id="clientGreeting">Olá</div>
+        <div class="client-sub" id="clientSub">A tua evolução</div>
+      </div>
+
+      <div class="chalk-panel">
+        <div class="chalk-label">Últimos registos</div>
+        <div class="chalk-grid" id="clientChalkGrid"></div>
+      </div>
+
+      <div class="section-title">O meu plano</div>
+      <div class="card" style="background:var(--panel);">
+        <div id="clientPlanoLista"></div>
+        <div class="empty-state" id="clientPlanoEmpty" style="display:none;">O teu instrutor ainda não montou o teu plano de treino.</div>
+      </div>
+
+      <div class="section-title">Check-in de hoje</div>
+      <div class="card" style="background:var(--panel);">
+        <div id="checkinFotoPreview" style="display:none; margin-bottom:14px;">
+          <img id="checkinFotoImg" style="width:100%; border-radius:12px; max-height:280px; object-fit:cover;">
+          <button class="btn-ghost" style="width:100%; margin-top:8px;" onclick="removerFotoCheckin()">Remover foto</button>
+        </div>
+        <button class="btn-block" id="btnCheckinHoje" onclick="registarCheckinHoje()" style="margin-bottom:10px;">💪 Feito por hoje</button>
+        <button class="btn-ghost" style="width:100%;" onclick="document.getElementById('checkinFotoInput').click()">📷 Adicionar foto (opcional)</button>
+        <input type="file" id="checkinFotoInput" accept="image/*" capture="environment" style="display:none;" onchange="selecionarFotoCheckin(event)">
+      </div>
+
+      <div class="section-title">Registar novo progresso</div>
+      <div class="card" style="background:var(--panel);">
+        <div class="form-grid">
+          <div class="form-row">
+            <label class="form-label">Peso (kg)</label>
+            <input class="form-input" type="number" step="0.1" id="clientPeso" placeholder="67.8">
+          </div>
+          <div class="form-row">
+            <label class="form-label">Data</label>
+            <input class="form-input" type="date" id="clientData">
+          </div>
+        </div>
+        <div class="form-row">
+          <label class="form-label">Nota rápida (opcional)</label>
+          <input class="form-input" type="text" id="clientNota" placeholder="Ex: senti-me mais forte hoje">
+        </div>
+        <button class="btn-block" onclick="logEntry()">Guardar registo</button>
+      </div>
+
+      <div class="section-title">Histórico</div>
+      <div class="card" style="background:var(--panel);">
+        <div id="clientHistorico"></div>
+        <div class="empty-state" id="clientHistoricoEmpty" style="display:none;">Ainda não há registos. Regista o teu primeiro peso acima.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+/* ============================================
+   RINGUE CRM — Autenticação (Supabase)
+   ============================================
+   Cola aqui o Project URL e a chave "anon public" do teu projeto
+   Supabase (Project Settings > API). A chave anon pode estar no código:
+   a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
+   NUNCA coloques aqui a chave "service_role".
+*/
+const SUPABASE_URL = 'COLA_AQUI_O_PROJECT_URL';
+const SUPABASE_ANON_KEY = 'COLA_AQUI_A_CHAVE_ANON_PUBLIC';
+const SB_CONFIGURADO = SUPABASE_URL.indexOf('https://') === 0 && SUPABASE_ANON_KEY.length > 40;
+
+let sb = null;
+try{
+  if(SB_CONFIGURADO && window.supabase){
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  }
+}catch(e){ console.error('Erro ao iniciar o Supabase', e); }
+
+let CURRENT_USER = null;   // email
+let USER_ID = null;        // uuid do utilizador autenticado
+let GYM_ID = null;         // uuid do ginásio desta conta
+let AUTH_MODE = 'entrar';  // 'entrar' | 'criar'
+
+function normalizarEmail(email){
+  return (email || '').trim().toLowerCase();
+}
+// Só usado para encontrar dados antigos guardados neste aparelho (migração)
+function getUserStorageKey(email){
+  const safe = normalizarEmail(email).replace(/[^a-z0-9@._-]/g, '');
+  return 'ringue_crm_data_v1__' + (safe || 'convidado');
+}
+
+function mostrarMensagemLogin(msg, info){
+  const box = document.getElementById('loginError');
+  box.textContent = msg;
+  box.classList.toggle('info', !!info);
+  box.style.display = 'block';
+}
+function traduzirErroAuth(err){
+  const m = ((err && err.message) || '').toLowerCase();
+  if(m.includes('invalid login')) return 'Email ou palavra-passe incorretos.';
+  if(m.includes('already registered') || m.includes('already been registered')) return 'Já existe uma conta com este email. Usa "Entrar".';
+  if(m.includes('not confirmed')) return 'Confirma primeiro o teu email (verifica a caixa de entrada) e depois entra.';
+  if(m.includes('password') && m.includes('characters')) return 'A palavra-passe tem de ter pelo menos 6 caracteres.';
+  if(m.includes('rate limit') || m.includes('too many')) return 'Demasiadas tentativas. Espera um pouco e tenta de novo.';
+  if(m.includes('relation') || m.includes('schema cache') || m.includes('gyms')) return 'Base de dados por configurar: corre o ficheiro supabase-setup.sql no Supabase.';
+  if(m.includes('failed to fetch') || m.includes('network')) return 'Sem ligação à internet. Tenta de novo.';
+  return 'Ocorreu um erro. Tenta novamente.';
+}
+function avisoNaoConfigurado(){
+  mostrarMensagemLogin('A app ainda não está ligada ao Supabase. Preenche SUPABASE_URL e SUPABASE_ANON_KEY no início do código.');
+}
+
+async function handleLoginSubmit(){
+  const email = normalizarEmail(document.getElementById('loginEmail').value);
+  const pass = document.getElementById('loginPassword').value;
+  document.getElementById('loginError').style.display = 'none';
+
+  if(!sb){ avisoNaoConfigurado(); return; }
+  if(!email || !email.includes('@')){ mostrarMensagemLogin('Indica um email válido.'); return; }
+  if(!pass || pass.length < 6){ mostrarMensagemLogin('A palavra-passe tem de ter pelo menos 6 caracteres.'); return; }
+
+  const btn = document.getElementById('authSubmit');
+  btn.disabled = true; btn.textContent = 'A aguardar…';
+  try{
+    if(AUTH_MODE === 'criar'){
+      const { data, error } = await sb.auth.signUp({
+        email, password: pass,
+        options: { emailRedirectTo: window.location.origin + window.location.pathname }
+      });
+      if(error) throw error;
+      if(data.session){ await iniciarSessao(data.user); }
+      else { mostrarMensagemLogin('Conta criada! Enviámos um email de confirmação — confirma e depois entra.', true); }
+    } else {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+      if(error) throw error;
+      await iniciarSessao(data.user);
+    }
+  }catch(err){
+    console.error(err);
+    mostrarMensagemLogin(traduzirErroAuth(err));
+  }finally{
+    btn.disabled = false;
+    btn.textContent = AUTH_MODE === 'criar' ? 'Criar conta' : 'Entrar';
+  }
+}
+async function handleGoogleLogin(){
+  if(!sb){ avisoNaoConfigurado(); return; }
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: window.location.origin + window.location.pathname }
+  });
+  if(error){ mostrarMensagemLogin('O login com Google ainda não está ativado. Usa email e palavra-passe.'); }
+}
+async function handleForgotPassword(){
+  if(!sb){ avisoNaoConfigurado(); return; }
+  const email = normalizarEmail(document.getElementById('loginEmail').value);
+  if(!email || !email.includes('@')){
+    mostrarMensagemLogin('Escreve o teu email no campo acima e toca outra vez em "Esqueceste-te da palavra-passe?".');
+    return;
+  }
+  const { error } = await sb.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin + window.location.pathname
+  });
+  if(error){ mostrarMensagemLogin(traduzirErroAuth(error)); return; }
+  mostrarMensagemLogin('Enviámos um email com o link para definires uma nova palavra-passe.', true);
+}
+async function definirNovaPassword(){
+  const nova = prompt('Define a tua nova palavra-passe (mínimo 6 caracteres):');
+  if(!nova) return;
+  if(nova.length < 6){ alert('A palavra-passe tem de ter pelo menos 6 caracteres.'); return; }
+  const { error } = await sb.auth.updateUser({ password: nova });
+  showToast(error ? 'Não foi possível alterar a palavra-passe' : 'Palavra-passe alterada ✔');
+}
+
+async function iniciarSessao(user){
+  USER_ID = user.id;
+  CURRENT_USER = user.email || '';
+  await loadData();
+  renderAll();
+  atualizarUserBadge();
+  showView('manager', document.querySelector('.proto-switch button:nth-child(2)'));
+  if(DADOS_NOVOS) oferecerMigracaoLocal();
+}
+async function handleLogout(){
+  if(!confirm('Terminar sessão?')) return;
+  try{ if(_pending) await flushSave(); }catch(e){}
+  try{ await sb.auth.signOut(); }catch(e){ console.error(e); }
+  CURRENT_USER = null; USER_ID = null; GYM_ID = null;
+  DATA = defaultData();
+  document.getElementById('loginEmail').value = '';
+  document.getElementById('loginPassword').value = '';
+  atualizarUserBadge();
+  showView('login', document.querySelector('.proto-switch button:nth-child(1)'));
+}
+function atualizarUserBadge(){
+  const badge = document.getElementById('userBadge');
+  const emailEl = document.getElementById('userBadgeEmail');
+  if(CURRENT_USER){
+    badge.style.display = 'flex';
+    emailEl.textContent = CURRENT_USER;
+    emailEl.title = CURRENT_USER;
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+/* ============================================
+   RINGUE CRM — Dados (Supabase)
+   ============================================ */
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+function slugify(nome){
+  return (nome || '')
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '') // remove acentos
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+function gerarSlugUnico(nome, socios, idAtual){
+  const base = slugify(nome) || 'socio';
+  let slug = base + '-' + Math.random().toString(36).slice(2,6);
+  const existe = s => s.slug === slug && s.id !== idAtual;
+  while(socios.some(existe)){
+    slug = base + '-' + Math.random().toString(36).slice(2,6);
+  }
+  return slug;
+}
+
+function defaultData(){
+  return {
+    config: { nome: 'O meu ginásio', morada: '', contacto: '', preco: 35 },
+    socios: [],
+    instrutores: [],
+    aulas: [],
+    pagamentos: [],
+    mensagens: [],
+    registosProgresso: [],
+    planosTreino: [],
+    presencas: []
+  };
+}
+function diasAtras(n){
+  const d = new Date(); d.setDate(d.getDate()-n);
+  return d.toISOString().slice(0,10);
+}
+
+let DATA = null;
+let DADOS_NOVOS = false;
+
+function novoId(){
+  return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : uid() + uid();
+}
+// Os registos de progresso vivem numa tabela própria (o sócio escreve lá
+// diretamente), por isso não vão dentro dos dados do ginásio.
+function dadosSemRegistos(){
+  const copia = Object.assign({}, DATA);
+  delete copia.registosProgresso;
+  return copia;
+}
+function mapearRegisto(r){
+  return {
+    id: r.id, socioId: r.socio_id, tipo: r.tipo,
+    valor: (r.valor === null || r.valor === undefined) ? null : Number(r.valor),
+    exercicio: r.exercicio || '', nota: r.nota || '', data: r.data, foto: r.foto || null
+  };
+}
+
+async function loadData(){
+  DADOS_NOVOS = false;
+  const { data: gym, error } = await sb.from('gyms').select('id, data').eq('owner_id', USER_ID).maybeSingle();
+  if(error) throw error;
+
+  if(!gym){
+    DATA = defaultData();
+    const ins = await sb.from('gyms').insert({ owner_id: USER_ID, data: dadosSemRegistos() }).select('id').single();
+    if(ins.error) throw ins.error;
+    GYM_ID = ins.data.id;
+    DADOS_NOVOS = true;
+  } else {
+    GYM_ID = gym.id;
+    DATA = Object.assign(defaultData(), gym.data || {});
+  }
+
+  const { data: regs, error: errRegs } = await sb
+    .from('registos')
+    .select('id, socio_id, tipo, valor, exercicio, nota, data')
+    .eq('gym_id', GYM_ID)
+    .order('data', { ascending: true });
+  if(errRegs) throw errRegs;
+  DATA.registosProgresso = (regs || []).map(mapearRegisto);
+
+  // A última visita também reflete os check-ins feitos pelo próprio sócio
+  DATA.socios.forEach(s => {
+    const datas = DATA.registosProgresso.filter(r => r.socioId === s.id).map(r => r.data).sort();
+    const ultima = datas.length ? datas[datas.length - 1] : null;
+    if(ultima && (!s.ultimaVisita || ultima > s.ultimaVisita)) s.ultimaVisita = ultima;
+  });
+}
+
+/* Gravação na nuvem (com pequeno atraso para juntar várias alterações seguidas) */
+let _saveTimer = null, _saving = false, _pending = false;
+function saveData(){
+  if(!sb || !GYM_ID) return;
+  _pending = true;
+  clearTimeout(_saveTimer);
+  _saveTimer = setTimeout(flushSave, 500);
+}
+async function flushSave(){
+  clearTimeout(_saveTimer);
+  if(_saving){ _saveTimer = setTimeout(flushSave, 300); return; }
+  if(!_pending || !sb || !GYM_ID) return;
+  _pending = false; _saving = true;
+  try{
+    const { error } = await sb.from('gyms')
+      .update({ data: dadosSemRegistos(), updated_at: new Date().toISOString() })
+      .eq('id', GYM_ID);
+    if(error) throw error;
+  }catch(e){
+    console.error('Erro ao guardar na nuvem', e);
+    _pending = true;
+    showToast('Sem ligação — a tentar guardar de novo…');
+    _saveTimer = setTimeout(flushSave, 4000);
+  }finally{
+    _saving = false;
+  }
+}
+window.addEventListener('pagehide', () => { if(_pending) flushSave(); });
+document.addEventListener('visibilitychange', () => { if(document.hidden && _pending) flushSave(); });
+
+function dbApagarRegistosSocio(socioId){
+  if(!sb || !GYM_ID) return;
+  sb.from('registos').delete().eq('gym_id', GYM_ID).eq('socio_id', socioId)
+    .then(({ error }) => { if(error) console.error('Erro ao apagar registos do sócio', error); });
+}
+
+/* Migração: dados antigos guardados neste aparelho (versão sem nuvem) */
+async function oferecerMigracaoLocal(){
+  try{
+    const raw = localStorage.getItem(getUserStorageKey(CURRENT_USER));
+    if(!raw) return;
+    const antigos = JSON.parse(raw);
+    if(!antigos || !antigos.socios || !antigos.socios.length) return;
+    if(!confirm('Encontrei dados guardados neste aparelho (' + antigos.socios.length + ' sócio(s)). Queres importá-los para a tua conta?')) return;
+    await aplicarDadosImportados(antigos);
+    showToast('Dados importados para a nuvem');
+  }catch(e){
+    console.error('Erro na migração', e);
+    showToast('Não foi possível importar os dados antigos');
+  }
+}
+
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=> t.classList.remove('show'), 2200);
+}
+
+/* ============================================
+   VIEW / TAB SWITCHING
+   ============================================ */
+function showView(id, btn){
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.proto-switch button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+function toggleAuth(mode, btn){
+  AUTH_MODE = mode;
+  document.querySelectorAll('.login-toggle button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const submit = document.getElementById('authSubmit');
+  const forgot = document.getElementById('forgotLink');
+  if(mode === 'criar'){
+    submit.textContent = 'Criar conta';
+    forgot.style.display = 'none';
+  } else {
+    submit.textContent = 'Entrar';
+    forgot.style.display = 'block';
+  }
+}
+/* ============================================
+   PORTAL CLIENTE — link ?g=<ginásio>&s=<sócio>
+   ============================================
+   Sem login. Os dados vêm de uma função segura do Supabase que só
+   devolve o que pertence a esse sócio.
+*/
+let CLIENT_CONTEXT = null; // { gymId, slug, socio, dadosGinasio }
+
+async function initPortalCliente(){
+  const params = new URLSearchParams(window.location.search);
+  const gymId = params.get('g');
+  const slug = params.get('s');
+  const notFound = document.getElementById('clientNotFound');
+  const content = document.getElementById('clientContent');
+  notFound.style.display = 'none';
+  content.style.display = 'none';
+  CLIENT_CONTEXT = null;
+
+  if(sb && gymId && slug){
+    try{
+      const { data, error } = await sb.rpc('portal_get', { p_gym: gymId, p_slug: slug });
+      if(error){ console.error(error); }
+      else if(data){
+        CLIENT_CONTEXT = {
+          gymId, slug,
+          socio: { id: data.socio.id, nome: data.socio.nome, slug: data.socio.slug },
+          dadosGinasio: {
+            config: { nome: data.ginasio },
+            planosTreino: data.plano || [],
+            registosProgresso: (data.registos || []).map(r => Object.assign({}, r, {
+              valor: (r.valor === null || r.valor === undefined) ? null : Number(r.valor)
+            }))
+          }
+        };
+      }
+    }catch(e){ console.error(e); }
+  }
+
+  if(!CLIENT_CONTEXT){ notFound.style.display = 'block'; return; }
+  content.style.display = 'block';
+  renderPortalCliente();
+}
+
+function primeiroNome(nome){
+  return (nome || '').trim().split(' ')[0] || 'Sócio';
+}
+
+function renderPortalCliente(){
+  if(!CLIENT_CONTEXT) return;
+  const { dadosGinasio, socio } = CLIENT_CONTEXT;
+  document.getElementById('clientGreeting').textContent = 'Olá, ' + primeiroNome(socio.nome);
+  document.getElementById('clientSub').textContent = (dadosGinasio.config.nome || 'O teu ginásio') + ' · A tua evolução';
+
+  const planoSocio = (dadosGinasio.planosTreino || [])
+    .filter(e=>e.socioId===socio.id)
+    .sort((a,b)=>a.ordem-b.ordem);
+  const planoLista = document.getElementById('clientPlanoLista');
+  const planoEmpty = document.getElementById('clientPlanoEmpty');
+  planoEmpty.style.display = planoSocio.length ? 'none' : 'block';
+  planoLista.innerHTML = planoSocio.map((ex,idx)=>`
+    <div class="client-plano-row">
+      <div class="client-plano-num">${idx+1}</div>
+      <div class="plano-ex-info">
+        <div class="plano-ex-nome">${escapeHtml(ex.nome)}</div>
+        <div class="plano-ex-meta">${escapeHtml(ex.seriesReps||'')}${ex.nota ? ' · ' + escapeHtml(ex.nota) : ''}</div>
+      </div>
+    </div>
+  `).join('');
+
+  const registos = (dadosGinasio.registosProgresso || [])
+    .filter(r => r.socioId === socio.id)
+    .sort((a,b)=> a.data.localeCompare(b.data));
+
+  const pesos = registos.filter(r=>r.tipo==='peso');
+  const prs = registos.filter(r=>r.tipo==='pr');
+  const ultimoPeso = pesos[pesos.length-1];
+  const pesoAnterior = pesos[pesos.length-2];
+  const diffPeso = (ultimoPeso && pesoAnterior) ? (ultimoPeso.valor - pesoAnterior.valor) : null;
+  const melhorPR = prs.length ? prs.reduce((max,r)=> r.valor > max.valor ? r : max) : null;
+  const treinosMes = registos.filter(r=>{
+    const d = new Date(r.data+'T00:00:00');
+    const agora = new Date();
+    return d.getMonth()===agora.getMonth() && d.getFullYear()===agora.getFullYear();
+  }).length;
+
+  const hoje = new Date().toISOString().slice(0,10);
+  const feitoHoje = registos.some(r=>r.tipo==='checkin' && r.data===hoje);
+  const btnCheckin = document.getElementById('btnCheckinHoje');
+  if(btnCheckin){
+    btnCheckin.textContent = feitoHoje ? '✅ Treino de hoje registado' : '💪 Feito por hoje';
+    btnCheckin.disabled = feitoHoje;
+    btnCheckin.style.opacity = feitoHoje ? '0.6' : '1';
+  }
+
+  document.getElementById('clientChalkGrid').innerHTML = `
+    <div class="chalk-stat">
+      <div class="chalk-num">${ultimoPeso ? ultimoPeso.valor : '—'}<span style="font-size:16px;">${ultimoPeso?'kg':''}</span></div>
+      <div class="chalk-unit">Peso</div>
+      ${diffPeso!==null ? `<div class="chalk-diff ${diffPeso<=0?'down':'up'}">${diffPeso>0?'+':''}${diffPeso.toFixed(1)} kg</div>` : '<div class="chalk-diff">—</div>'}
+    </div>
+    <div class="chalk-stat">
+      <div class="chalk-num lime">${melhorPR ? melhorPR.valor : '—'}<span style="font-size:16px;">${melhorPR?'kg':''}</span></div>
+      <div class="chalk-unit">${melhorPR ? escapeHtml(melhorPR.exercicio) + ' PR' : 'Sem PR ainda'}</div>
+      <div class="chalk-diff up">${melhorPR ? formatarData(melhorPR.data) : '—'}</div>
+    </div>
+    <div class="chalk-stat">
+      <div class="chalk-num">${treinosMes}</div>
+      <div class="chalk-unit">Registos / mês</div>
+      <div class="chalk-diff up">este mês</div>
+    </div>
+  `;
+
+  const historico = [...registos].reverse();
+  document.getElementById('clientHistoricoEmpty').style.display = historico.length ? 'none' : 'block';
+  document.getElementById('clientHistorico').innerHTML = historico.map((r,idx)=>{
+    let titulo, badge = '';
+    if(r.tipo === 'checkin'){
+      titulo = 'Treino feito 💪';
+    } else if(r.tipo === 'peso'){
+      titulo = `Peso registado — ${r.valor} kg`;
+      const posIdx = pesos.findIndex(p=>p.id===r.id);
+      if(posIdx > 0){
+        const diff = r.valor - pesos[posIdx-1].valor;
+        badge = `<span class="log-badge">${diff>0?'+':''}${diff.toFixed(1)} kg vs. anterior</span>`;
+      }
+    } else {
+      titulo = `Novo PR — ${escapeHtml(r.exercicio)} ${r.valor}kg`;
+    }
+    const d = new Date(r.data+'T00:00:00');
+    const dataLabel = d.toLocaleDateString('pt-PT', { day:'2-digit', month:'short' }).toUpperCase();
+    return `
+      <div class="log-entry">
+        <div class="log-date">${dataLabel}</div>
+        <div class="log-body">
+          <div class="log-title">${titulo}</div>
+          ${r.foto ? `<img src="${r.foto}" style="width:100%; max-width:200px; border-radius:8px; margin:6px 0; display:block;">` : ''}
+          <div class="log-detail">${r.nota ? escapeHtml(r.nota) : 'Sem nota'}</div>
+          ${badge}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+let checkinFotoBase64 = null;
+
+function selecionarFotoCheckin(event){
+  const file = event.target.files[0];
+  if(!file) return;
+  if(!file.type.startsWith('image/')){ showToast('Escolhe um ficheiro de imagem'); return; }
+
+  const img = new Image();
+  const reader = new FileReader();
+  reader.onload = e => {
+    img.onload = () => {
+      // Redimensiona/comprime para caber confortavelmente no localStorage
+      const maxLado = 800;
+      let { width, height } = img;
+      if(width > height && width > maxLado){ height = height*(maxLado/width); width = maxLado; }
+      else if(height > maxLado){ width = width*(maxLado/height); height = maxLado; }
+      const canvas = document.createElement('canvas');
+      canvas.width = width; canvas.height = height;
+      canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+      checkinFotoBase64 = canvas.toDataURL('image/jpeg', 0.7);
+      document.getElementById('checkinFotoImg').src = checkinFotoBase64;
+      document.getElementById('checkinFotoPreview').style.display = 'block';
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+  event.target.value = '';
+}
+function removerFotoCheckin(){
+  checkinFotoBase64 = null;
+  document.getElementById('checkinFotoPreview').style.display = 'none';
+  document.getElementById('checkinFotoImg').src = '';
+}
+async function registarCheckinHoje(){
+  if(!CLIENT_CONTEXT){ showToast('Link inválido'); return; }
+  const { dadosGinasio, socio, gymId, slug } = CLIENT_CONTEXT;
+  const hoje = new Date().toISOString().slice(0,10);
+
+  const jaFeitoHoje = dadosGinasio.registosProgresso.some(r => r.socioId === socio.id && r.tipo === 'checkin' && r.data === hoje);
+  if(jaFeitoHoje){ showToast('Já registaste o treino de hoje 💪'); return; }
+
+  const reg = { id: uid(), socioId: socio.id, tipo: 'checkin', data: hoje, foto: checkinFotoBase64 || null, nota: '' };
+  const btn = document.getElementById('btnCheckinHoje');
+  btn.disabled = true;
+  const { error } = await sb.rpc('portal_add_registo', { p_gym: gymId, p_slug: slug, p_registo: reg });
+  if(error){
+    btn.disabled = false;
+    console.error(error);
+    const dup = (error.message || '').includes('checkin_duplicado');
+    showToast(dup ? 'Já registaste o treino de hoje 💪' : 'Erro ao guardar — tenta novamente');
+    return;
+  }
+  dadosGinasio.registosProgresso.push(reg);
+  removerFotoCheckin();
+  renderPortalCliente();
+  showToast('Treino de hoje registado! 💪');
+}
+
+async function logEntry(){
+  if(!CLIENT_CONTEXT){ showToast('Link inválido'); return; }
+  const pesoInput = document.getElementById('clientPeso');
+  const dataInput = document.getElementById('clientData');
+  const notaInput = document.getElementById('clientNota');
+  const peso = Number(pesoInput.value);
+  if(!peso || peso <= 0){ showToast('Indica o teu peso'); return; }
+
+  const { dadosGinasio, socio, gymId, slug } = CLIENT_CONTEXT;
+  const reg = {
+    id: uid(), socioId: socio.id, tipo: 'peso', valor: peso,
+    data: dataInput.value || new Date().toISOString().slice(0,10),
+    nota: notaInput.value.trim()
+  };
+  const { error } = await sb.rpc('portal_add_registo', { p_gym: gymId, p_slug: slug, p_registo: reg });
+  if(error){
+    console.error(error);
+    showToast('Erro ao guardar — tenta novamente');
+    return;
+  }
+  dadosGinasio.registosProgresso.push(reg);
+  pesoInput.value = '';
+  notaInput.value = '';
+  renderPortalCliente();
+  showToast('Registo guardado!');
+}
+
+function showTab(tabName, btn){
+  document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + tabName).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  syncBottomNav(tabName);
+  window.scrollTo({top:0, behavior:'instant'});
+  renderAll();
+}
+function showTabMobile(tabName, btn){
+  document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + tabName).classList.add('active');
+  document.querySelectorAll('.bottom-nav-item').forEach(n => n.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.tab === tabName));
+  window.scrollTo({top:0, behavior:'instant'});
+  renderAll();
+}
+function syncBottomNav(tabName){
+  document.querySelectorAll('.bottom-nav-item').forEach(n => n.classList.toggle('active', n.dataset.tab === tabName));
+}
+
+function closeModal(id){ document.getElementById(id).classList.remove('active'); }
+function openModal(id){ document.getElementById(id).classList.add('active'); }
+
+/* ============================================
+   RENDER: DASHBOARD
+   ============================================ */
+function renderDashboard(){
+  renderAlertas();
+  const ativos = DATA.socios.filter(s=>s.estado!=='inativo').length;
+  const emRisco = DATA.socios.filter(s=>s.estado==='risco').length;
+  const emAtraso = DATA.socios.filter(s=>s.estado==='atraso').length;
+  const receitaMes = DATA.pagamentos.filter(p=>p.estado==='pago').reduce((sum,p)=>sum+Number(p.valor||0),0);
+  const valorAtraso = DATA.pagamentos.filter(p=>p.estado==='atraso').reduce((sum,p)=>sum+Number(p.valor||0),0);
+
+  document.getElementById('dashStats').innerHTML = `
+    <div class="stat-card">
+      <div class="stat-label">Sócios Ativos</div>
+      <div class="stat-value">${ativos}</div>
+      <div class="stat-delta up">${DATA.socios.length} no total</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Receita Registada</div>
+      <div class="stat-value lime">€${receitaMes.toLocaleString('pt-PT')}</div>
+      <div class="stat-delta up">${DATA.pagamentos.filter(p=>p.estado==='pago').length} pagamentos</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Pagamentos em Atraso</div>
+      <div class="stat-value red">${emAtraso}</div>
+      <div class="stat-delta down">€${valorAtraso.toLocaleString('pt-PT')} em falta</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Risco de Cancelamento</div>
+      <div class="stat-value red">${emRisco}</div>
+      <div class="stat-delta down">sem treino recente</div>
+    </div>
+  `;
+
+  const riscoList = DATA.socios.filter(s=>s.estado==='risco'||s.estado==='atraso').slice(0,4);
+  document.getElementById('dashRiskList').innerHTML = riscoList.length ? riscoList.map(s=>`
+    <div class="member-row">
+      <div class="avatar">${iniciais(s.nome)}</div>
+      <div class="member-info">
+        <div class="member-name">${escapeHtml(s.nome)}</div>
+        <div class="member-meta">${s.plano} · ${formatarData(s.ultimaVisita)}</div>
+      </div>
+      <span class="tag warn">${s.estado==='atraso'?'Atraso':'Em risco'}</span>
+    </div>
+  `).join('') : '<div class="empty-state">Nenhum sócio em risco. 🎉</div>';
+
+  const hojeSemana = new Date().getDay();
+  const classes = DATA.aulas.filter(c=>diasDaAula(c).includes(hojeSemana)).sort((a,b)=>a.hora.localeCompare(b.hora));
+  document.getElementById('dashClassList').innerHTML = classes.length ? classes.map(c=>`
+    <div class="class-row">
+      <div class="class-time">${c.hora}</div>
+      <div class="class-info">
+        <div class="class-name">${escapeHtml(c.nome)}</div>
+        <div class="class-meta">Instrutor: ${nomeInstrutor(c.instrutorId)}</div>
+      </div>
+      <div class="class-fill">${c.inscritos}/${c.vagas}${Number(c.inscritos)>=Number(c.vagas)?' · Lista de espera':''}</div>
+      <button class="btn-icon-small" style="margin-left:10px;" onclick="abrirPresencas('${c.id}')">Presenças</button>
+    </div>
+  `).join('') : '<div class="empty-state">Nenhuma aula agendada para hoje.</div>';
+
+  const d = new Date();
+  document.getElementById('dashDate').textContent = d.toLocaleDateString('pt-PT', { weekday:'long', day:'numeric', month:'long' });
+
+  const sel = document.getElementById('dashLinkSocioSelect');
+  const valorAtual = sel.value;
+  sel.innerHTML = DATA.socios.map(s=>`<option value="${s.id}">${escapeHtml(s.nome)}</option>`).join('');
+  if(valorAtual && DATA.socios.some(s=>s.id===valorAtual)) sel.value = valorAtual;
+  atualizarDashLink();
+}
+function atualizarDashLink(){
+  const sel = document.getElementById('dashLinkSocioSelect');
+  const s = DATA.socios.find(x=>x.id===sel.value) || DATA.socios[0];
+  const el = document.getElementById('dashLinkUrl');
+  if(!s){ el.textContent = 'Cria um sócio primeiro'; return; }
+  el.textContent = linkEvolucaoSocio(s);
+}
+function copiarDashLink(btn){
+  const sel = document.getElementById('dashLinkSocioSelect');
+  copiarLinkSocio(sel.value, btn);
+}
+
+/* ============================================
+   RENDER: SÓCIOS
+   ============================================ */
+function renderSocios(){
+  const search = (document.getElementById('socioSearch').value || '').toLowerCase();
+  const filtro = document.getElementById('socioFilterStatus').value;
+  let lista = DATA.socios.filter(s => s.nome.toLowerCase().includes(search));
+  if(filtro) lista = lista.filter(s => s.estado === filtro);
+
+  document.getElementById('sociosCount').textContent = DATA.socios.length + (DATA.socios.length===1?' sócio':' sócios');
+  const tbody = document.getElementById('sociosTableBody');
+  document.getElementById('sociosEmpty').style.display = lista.length ? 'none':'block';
+
+  tbody.innerHTML = lista.map(s => `
+    <tr>
+      <td>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div class="avatar" style="width:30px;height:30px;font-size:11px;">${iniciais(s.nome)}</div>
+          <span style="font-weight:600;">${escapeHtml(s.nome)}</span>
+        </div>
+      </td>
+      <td data-label="Plano">${escapeHtml(s.plano)}</td>
+      <td data-label="Última visita">${formatarData(s.ultimaVisita)}</td>
+      <td data-label="Estado">${tagEstado(s.estado)}</td>
+      <td>
+        <button class="btn-icon-small" onclick="openSocioModal('${s.id}')">Editar</button>
+        <button class="btn-icon-small" onclick="copiarLinkSocio('${s.id}', this)">Link</button>
+        <button class="btn-danger" onclick="deleteSocio('${s.id}')">Remover</button>
+      </td>
+    </tr>
+  `).join('');
+}
+function linkEvolucaoSocio(socio){
+  return window.location.origin + window.location.pathname + '?g=' + encodeURIComponent(GYM_ID || '') + '&s=' + encodeURIComponent(socio.slug || socio.id);
+}
+function copiarLinkSocio(id, btn){
+  const s = DATA.socios.find(x=>x.id===id);
+  if(!s) return;
+  const link = linkEvolucaoSocio(s);
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(link).then(()=> showToast('Link copiado')).catch(()=> showToast(link));
+  } else {
+    showToast(link);
+  }
+  if(btn){
+    const original = btn.textContent;
+    btn.textContent = 'Copiado!';
+    setTimeout(()=> btn.textContent = original, 1500);
+  }
+}
+function previsualizarPortalSocio(id){
+  const s = DATA.socios.find(x=>x.id===id);
+  if(!s) return;
+  window.open(linkEvolucaoSocio(s), '_blank');
+}
+function tagEstado(estado){
+  if(estado==='inativo') return '<span class="tag neutral">Inativo</span>';
+  if(estado==='risco') return '<span class="tag warn">Em risco</span>';
+  if(estado==='atraso') return '<span class="tag warn">Atraso</span>';
+  return '<span class="tag ok">Ativo</span>';
+}
+
+/* ============================================
+   MOTOR DE ALERTAS E AUTOMAÇÕES
+   ============================================ */
+function diasDesde(iso){
+  if(!iso) return 999;
+  const d1 = new Date(iso+'T00:00:00');
+  const d2 = new Date(); d2.setHours(0,0,0,0);
+  if(isNaN(d1.getTime())) return 999;
+  return Math.round((d2-d1)/86400000);
+}
+
+// Recalcula o estado real de cada sócio com base em dados vivos (visitas + pagamentos),
+// em vez de depender de um campo fixo definido manualmente.
+function calcularEstadoSocio(socio){
+  const diasSemTreino = diasDesde(socio.ultimaVisita);
+  const pagamentosSocio = DATA.pagamentos.filter(p=>p.socioId===socio.id);
+  const temAtraso = pagamentosSocio.some(p=>p.estado==='atraso');
+
+  if(diasSemTreino >= 30) return 'inativo';
+  if(temAtraso) return 'atraso';
+  if(diasSemTreino >= 10) return 'risco';
+  return 'ativo';
+}
+
+function recalcularEstadosSocios(){
+  DATA.socios.forEach(s=>{ s.estado = calcularEstadoSocio(s); });
+}
+
+// Gera a lista de alertas acionáveis para o gerente: pagamentos vencidos,
+// risco de abandono e sócios inativos há muito tempo.
+function gerarAlertas(){
+  recalcularEstadosSocios();
+  const alertas = [];
+
+  DATA.pagamentos.filter(p=>p.estado==='atraso').forEach(p=>{
+    const s = DATA.socios.find(x=>x.id===p.socioId);
+    if(!s) return;
+    const dias = diasDesde(p.data);
+    alertas.push({
+      tipo:'pagamento-vencido',
+      prioridade: 3,
+      socioId: s.id,
+      titulo: `${s.nome} — pagamento em atraso`,
+      detalhe: `€${Number(p.valor||0).toLocaleString('pt-PT')} vencido há ${dias} dia${dias===1?'':'s'}`,
+      mensagem: `Olá ${primeiroNome(s.nome)}! 👋 Vi que ainda temos a mensalidade de €${p.valor} pendente. Consegues regularizar quando for possível? Qualquer coisa é só dizeres 💪`
+    });
+  });
+
+  DATA.socios.filter(s=>s.estado==='risco').forEach(s=>{
+    const dias = diasDesde(s.ultimaVisita);
+    const numAulas = DATA.aulas.filter(c=>(c.inscricoesSocios||[]).includes(s.id)).length;
+    const contextoAulas = numAulas>0 ? ` Está inscrito em ${numAulas} aula${numAulas===1?'':'s'} habitual${numAulas===1?'':'is'}.` : '';
+    alertas.push({
+      tipo:'risco-abandono',
+      prioridade: numAulas>=2 ? 2.5 : 2,
+      socioId: s.id,
+      titulo: `${s.nome} — sem treinar há ${dias} dias`,
+      detalhe: `Última visita: ${formatarData(s.ultimaVisita)}.${contextoAulas}`,
+      mensagem: `Olá ${primeiroNome(s.nome)}! Já há uns dias que não te vemos no ginásio 🙂 Está tudo bem? Se precisares de ajustar horários ou treino, avisa!`
+    });
+  });
+
+  DATA.socios.filter(s=>s.estado==='inativo').forEach(s=>{
+    const dias = diasDesde(s.ultimaVisita);
+    alertas.push({
+      tipo:'inativo',
+      prioridade: 1,
+      socioId: s.id,
+      titulo: `${s.nome} — inativo há ${dias} dias`,
+      detalhe: `Sem atividade registada desde ${formatarData(s.ultimaVisita)}`,
+      mensagem: `Olá ${primeiroNome(s.nome)}! Sentimos a tua falta no ginásio 💛 Gostávamos de te ajudar a voltar — queres que vejamos juntos um plano que se ajuste à tua rotina?`
+    });
+  });
+
+  DATA.socios.filter(s=>s.estado==='ativo' || s.estado==='atraso').forEach(s=>{
+    let pior = null;
+    DATA.aulas.filter(c=>(c.inscricoesSocios||[]).includes(s.id)).forEach(c=>{
+      const n = faltasConsecutivas(s.id, c.id);
+      if(n >= 2 && (!pior || n > pior.n)) pior = { n, aula: c.nome };
+    });
+    if(pior){
+      alertas.push({
+        tipo:'faltas',
+        prioridade: 2.2,
+        socioId: s.id,
+        titulo: `${s.nome} — faltou às últimas ${pior.n} aulas`,
+        detalhe: `Inscrito em ${pior.aula} e não apareceu nas últimas ${pior.n} sessões registadas`,
+        mensagem: `Olá ${primeiroNome(s.nome)}! Reparámos que não tens vindo às aulas de ${pior.aula} 🙂 Está tudo bem? Se precisares de mudar de horário, diz-nos!`
+      });
+    }
+  });
+
+  return alertas.sort((a,b)=>b.prioridade-a.prioridade);
+}
+
+function renderAlertas(){
+  const el = document.getElementById('dashAlerts');
+  if(!el) return;
+  const alertas = gerarAlertas();
+
+  if(!alertas.length){
+    el.innerHTML = '<div class="empty-state">Sem alertas — tudo em dia. 🎉</div>';
+    return;
+  }
+
+  const corTag = { 'pagamento-vencido':'warn', 'risco-abandono':'warn', 'faltas':'warn', 'inativo':'neutral' };
+  el.innerHTML = `
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+      <div class="card-title">⚠ Alertas (${alertas.length})</div>
+    </div>
+    ${alertas.map((a,i)=>`
+    <div class="member-row" style="align-items:flex-start;">
+      <div class="avatar">${iniciais((DATA.socios.find(s=>s.id===a.socioId)||{}).nome||'?')}</div>
+      <div class="member-info">
+        <div class="member-name">${escapeHtml(a.titulo)}</div>
+        <div class="member-meta">${escapeHtml(a.detalhe)}</div>
+      </div>
+      <span class="tag ${corTag[a.tipo]||'warn'}" style="margin-right:8px; white-space:nowrap;">${a.tipo==='pagamento-vencido'?'Pagamento':a.tipo==='inativo'?'Inativo':a.tipo==='faltas'?'Faltas':'Risco'}</span>
+      <button class="btn-secondary" style="white-space:nowrap;" onclick="contactarAlerta(${i})">WhatsApp</button>
+    </div>`).join('')}
+  `;
+  window._alertasAtuais = alertas;
+}
+
+function contactarAlerta(index){
+  const alertas = window._alertasAtuais || [];
+  const a = alertas[index];
+  if(!a) return;
+  const s = DATA.socios.find(x=>x.id===a.socioId);
+  if(!s){ showToast('Sócio não encontrado'); return; }
+  const contacto = s.contacto || s.telefone || '';
+  const texto = encodeURIComponent(a.mensagem);
+  if(contacto){
+    window.open(`https://wa.me/${contacto.replace(/\D/g,'')}?text=${texto}`, '_blank');
+  } else {
+    // Sem contacto guardado: abre o WhatsApp Web só com a mensagem pronta a copiar
+    navigator.clipboard?.writeText(a.mensagem).catch(()=>{});
+    showToast('Sem contacto guardado — mensagem copiada para colares manualmente');
+  }
+}
+function openSocioModal(id){
+  document.getElementById('modalSocioTitle').textContent = id ? 'Editar Sócio' : 'Novo Sócio';
+  document.getElementById('socioId').value = id || '';
+  const aulasWrap = document.getElementById('socioAulasWrap');
+  if(id){
+    const s = DATA.socios.find(x=>x.id===id);
+    document.getElementById('socioNome').value = s.nome;
+    document.getElementById('socioContacto').value = s.contacto || '';
+    document.getElementById('socioPlano').value = s.plano;
+    document.getElementById('socioUltimaVisita').value = s.ultimaVisita;
+    const aulasSocio = DATA.aulas.filter(c => (c.inscricoesSocios||[]).includes(id));
+    aulasWrap.style.display = 'block';
+    document.getElementById('socioAulasLista').innerHTML = aulasSocio.length
+      ? aulasSocio.map(c=>`${c.hora} — ${escapeHtml(c.nome)}`).join('<br>')
+      : 'Não está inscrito em nenhuma aula.';
+  } else {
+    document.getElementById('socioNome').value = '';
+    document.getElementById('socioContacto').value = '';
+    document.getElementById('socioPlano').value = 'Plano Mensal';
+    document.getElementById('socioUltimaVisita').value = new Date().toISOString().slice(0,10);
+    aulasWrap.style.display = 'none';
+  }
+  openModal('modalSocio');
+}
+function saveSocio(){
+  const nome = document.getElementById('socioNome').value.trim();
+  if(!nome){ showToast('Indica o nome do sócio'); return; }
+  const id = document.getElementById('socioId').value;
+  const payload = {
+    nome,
+    contacto: document.getElementById('socioContacto').value.trim(),
+    plano: document.getElementById('socioPlano').value,
+    ultimaVisita: document.getElementById('socioUltimaVisita').value || new Date().toISOString().slice(0,10)
+  };
+  if(id){
+    const s = DATA.socios.find(x=>x.id===id);
+    Object.assign(s, payload);
+    s.estado = calcularEstadoSocio(s);
+  } else {
+    const novoId = uid();
+    const slug = gerarSlugUnico(nome, DATA.socios, novoId);
+    const novoSocio = { id: novoId, slug, estado:'ativo', ...payload };
+    novoSocio.estado = calcularEstadoSocio(novoSocio);
+    DATA.socios.push(novoSocio);
+  }
+  saveData();
+  closeModal('modalSocio');
+  renderAll();
+  showToast('Sócio guardado');
+}
+function deleteSocio(id){
+  if(!confirm('Remover este sócio? Isto também apaga os pagamentos e o histórico de progresso associados.')) return;
+  DATA.socios = DATA.socios.filter(s=>s.id!==id);
+  DATA.pagamentos = DATA.pagamentos.filter(p=>p.socioId!==id);
+  DATA.registosProgresso = (DATA.registosProgresso||[]).filter(r=>r.socioId!==id);
+  dbApagarRegistosSocio(id);
+  DATA.aulas.forEach(c=>{
+    if(c.inscricoesSocios){
+      c.inscricoesSocios = c.inscricoesSocios.filter(sid=>sid!==id);
+      c.inscritos = c.inscricoesSocios.length;
+    }
+  });
+  DATA.planosTreino = (DATA.planosTreino||[]).filter(e=>e.socioId!==id);
+  (DATA.presencas||[]).forEach(p=>{
+    p.presentes = p.presentes.filter(sid=>sid!==id);
+    p.inscritos = (p.inscritos||[]).filter(sid=>sid!==id);
+  });
+  saveData();
+  renderAll();
+  showToast('Sócio removido');
+}
+
+/* ============================================
+   RENDER: HORÁRIOS / AULAS
+   ============================================ */
+/* ============================================
+   RENDER: PLANOS DE TREINO (área do PT)
+   ============================================ */
+/* ============================================
+   BIBLIOTECA DE EXERCÍCIOS (para o PT escolher)
+   ============================================ */
+const BIBLIOTECA_EXERCICIOS = {
+  'Pernas': [
+    {nome:'Agachamento', seriesReps:'4x10'},
+    {nome:'Leg Press', seriesReps:'4x12'},
+    {nome:'Afundo (Lunge)', seriesReps:'3x12 (cada lado)'},
+    {nome:'Cadeira Extensora', seriesReps:'3x15'},
+    {nome:'Cadeira Flexora', seriesReps:'3x15'},
+    {nome:'Elevação de Gémeos', seriesReps:'4x15'},
+    {nome:'Levantamento Terra Romeno', seriesReps:'3x10'},
+    {nome:'Agachamento Búlgaro', seriesReps:'3x10 (cada lado)'}
+  ],
+  'Peito': [
+    {nome:'Supino Reto', seriesReps:'4x10'},
+    {nome:'Supino Inclinado', seriesReps:'4x10'},
+    {nome:'Crucifixo', seriesReps:'3x12'},
+    {nome:'Flexões', seriesReps:'3x até à falha'},
+    {nome:'Peck Deck', seriesReps:'3x12'},
+    {nome:'Supino Declinado', seriesReps:'3x10'}
+  ],
+  'Costas': [
+    {nome:'Remada Curvada', seriesReps:'4x10'},
+    {nome:'Remada Baixa', seriesReps:'3x12'},
+    {nome:'Puxador Alto', seriesReps:'4x10'},
+    {nome:'Barra Fixa', seriesReps:'3x até à falha'},
+    {nome:'Levantamento Terra', seriesReps:'4x8'},
+    {nome:'Remada Unilateral', seriesReps:'3x12 (cada lado)'}
+  ],
+  'Ombros': [
+    {nome:'Desenvolvimento Militar', seriesReps:'4x10'},
+    {nome:'Elevação Lateral', seriesReps:'3x15'},
+    {nome:'Elevação Frontal', seriesReps:'3x15'},
+    {nome:'Remada Alta', seriesReps:'3x12'},
+    {nome:'Face Pull', seriesReps:'3x15'},
+    {nome:'Encolhimento de Ombros', seriesReps:'3x15'}
+  ],
+  'Braços': [
+    {nome:'Rosca Direta', seriesReps:'3x12'},
+    {nome:'Rosca Martelo', seriesReps:'3x12'},
+    {nome:'Tríceps na Polia', seriesReps:'3x12'},
+    {nome:'Tríceps Testa', seriesReps:'3x12'},
+    {nome:'Rosca Concentrada', seriesReps:'3x12 (cada lado)'},
+    {nome:'Mergulho (Dips)', seriesReps:'3x até à falha'}
+  ],
+  'Core / Abdominais': [
+    {nome:'Prancha', seriesReps:'3x40 seg'},
+    {nome:'Abdominal Reto', seriesReps:'3x20'},
+    {nome:'Abdominal Oblíquo', seriesReps:'3x15 (cada lado)'},
+    {nome:'Elevação de Pernas', seriesReps:'3x15'},
+    {nome:'Prancha Lateral', seriesReps:'3x30 seg (cada lado)'},
+    {nome:'Russian Twist', seriesReps:'3x20'}
+  ],
+  'Cardio / Funcional': [
+    {nome:'Corrida', seriesReps:'20 min'},
+    {nome:'Bicicleta', seriesReps:'20 min'},
+    {nome:'Remo (Ergómetro)', seriesReps:'15 min'},
+    {nome:'Burpees', seriesReps:'3x15'},
+    {nome:'Corda de Saltar', seriesReps:'5x1 min'},
+    {nome:'Kettlebell Swing', seriesReps:'4x15'},
+    {nome:'Boxe (Saco)', seriesReps:'5x2 min'}
+  ],
+  'Outro': []
+};
+function popularGruposExercicio(){
+  const sel = document.getElementById('planoExGrupo');
+  if(!sel) return;
+  sel.innerHTML = Object.keys(BIBLIOTECA_EXERCICIOS).map(g=>`<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
+  atualizarListaExercicios();
+}
+function atualizarListaExercicios(){
+  const grupo = document.getElementById('planoExGrupo').value;
+  const selEx = document.getElementById('planoExSelect');
+  const lista = BIBLIOTECA_EXERCICIOS[grupo] || [];
+  selEx.innerHTML = lista.map(e=>`<option value="${escapeHtml(e.nome)}" data-series-reps="${escapeHtml(e.seriesReps)}">${escapeHtml(e.nome)}</option>`).join('')
+    + '<option value="__outro__">✎ Outro (escrever manualmente)</option>';
+  alternarExercicioPersonalizado();
+}
+const OPCOES_SERIES_REPS = ['3x8','3x10','3x12','3x15','4x6','4x8','4x10','4x12','4x15','5x5','3x até à falha','3x30 seg','3x40 seg','3x60 seg','10 min','15 min','20 min','30 min'];
+const OPCAO_SR_OUTRO = '__outro_sr__';
+
+function popularSeriesReps(sugerido){
+  const sel = document.getElementById('planoExSeriesRepsSelect');
+  const lista = OPCOES_SERIES_REPS.slice();
+  // Se o valor sugerido pelo exercício não estiver na lista (ex: "3x12 (cada lado)"), acrescenta-o
+  if(sugerido && !lista.includes(sugerido)) lista.unshift(sugerido);
+  sel.innerHTML = lista.map(v=>`<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('')
+    + `<option value="${OPCAO_SR_OUTRO}">✎ Outro (escrever manualmente)</option>`;
+  sel.value = sugerido || lista[0];
+  alternarSeriesRepsPersonalizado();
+}
+function alternarSeriesRepsPersonalizado(){
+  const sel = document.getElementById('planoExSeriesRepsSelect');
+  const wrap = document.getElementById('planoExSeriesRepsPersonalizadoWrap');
+  const livre = sel.value === OPCAO_SR_OUTRO;
+  wrap.style.display = livre ? 'block' : 'none';
+  if(!livre) document.getElementById('planoExSeriesReps').value = '';
+}
+function valorSeriesRepsEscolhido(){
+  const sel = document.getElementById('planoExSeriesRepsSelect');
+  return sel.value === OPCAO_SR_OUTRO
+    ? document.getElementById('planoExSeriesReps').value.trim()
+    : sel.value;
+}
+function alternarExercicioPersonalizado(){
+  const selEx = document.getElementById('planoExSelect');
+  const wrap = document.getElementById('planoExNomePersonalizadoWrap');
+  const ehPersonalizado = selEx.value === '__outro__';
+  wrap.style.display = ehPersonalizado ? 'block' : 'none';
+  if(!ehPersonalizado){
+    document.getElementById('planoExNome').value = '';
+    const opcaoAtual = selEx.options[selEx.selectedIndex];
+    popularSeriesReps(opcaoAtual ? (opcaoAtual.dataset.seriesReps || '') : '');
+  } else {
+    popularSeriesReps('');
+  }
+}
+
+function renderPlanosSelect(){
+  const sel = document.getElementById('planoSocioSelect');
+  const semSocios = document.getElementById('planoSemSocios');
+  const conteudo = document.getElementById('planoConteudo');
+  if(!sel) return;
+
+  if(!document.getElementById('planoExGrupo').options.length){
+    popularGruposExercicio();
+  }
+
+  if(!DATA.socios.length){
+    semSocios.style.display = 'block';
+    conteudo.style.display = 'none';
+    sel.innerHTML = '';
+    return;
+  }
+  semSocios.style.display = 'none';
+  conteudo.style.display = 'block';
+
+  const valorAtual = sel.value;
+  sel.innerHTML = DATA.socios.map(s=>`<option value="${s.id}">${escapeHtml(s.nome)}</option>`).join('');
+  if(valorAtual && DATA.socios.some(s=>s.id===valorAtual)) sel.value = valorAtual;
+  renderPlanoTreino();
+}
+function renderPlanoTreino(){
+  const sel = document.getElementById('planoSocioSelect');
+  if(!sel || !sel.value) return;
+  const socioId = sel.value;
+  if(!DATA.planosTreino) DATA.planosTreino = [];
+  const exercicios = DATA.planosTreino
+    .filter(e=>e.socioId===socioId)
+    .sort((a,b)=>a.ordem-b.ordem);
+
+  const lista = document.getElementById('planoExerciciosLista');
+  const empty = document.getElementById('planoExerciciosEmpty');
+  empty.style.display = exercicios.length ? 'none' : 'block';
+
+  lista.innerHTML = exercicios.map((ex,idx)=>`
+    <div class="plano-ex-row" draggable="true" data-id="${ex.id}"
+         ondragstart="planoDragStart(event)" ondragover="planoDragOver(event)"
+         ondrop="planoDrop(event)" ondragend="planoDragEnd(event)">
+      <span class="plano-ex-handle">⠿</span>
+      <div class="plano-ex-info">
+        <div class="plano-ex-nome">${idx+1}. ${escapeHtml(ex.nome)}</div>
+        <div class="plano-ex-meta">${escapeHtml(ex.seriesReps||'')}${ex.nota ? ' · ' + escapeHtml(ex.nota) : ''}</div>
+      </div>
+      <button class="btn-danger" onclick="removerExercicioPlano('${ex.id}')">Remover</button>
+    </div>
+  `).join('');
+}
+function adicionarExercicioPlano(){
+  const sel = document.getElementById('planoSocioSelect');
+  if(!sel || !sel.value){ showToast('Escolhe um sócio primeiro'); return; }
+
+  const selEx = document.getElementById('planoExSelect');
+  const ehPersonalizado = selEx.value === '__outro__';
+  const nome = ehPersonalizado
+    ? document.getElementById('planoExNome').value.trim()
+    : selEx.value;
+  if(!nome){ showToast('Indica o nome do exercício'); return; }
+
+  const seriesReps = valorSeriesRepsEscolhido();
+  const nota = document.getElementById('planoExNota').value.trim();
+  const socioId = sel.value;
+
+  if(!DATA.planosTreino) DATA.planosTreino = [];
+  const maxOrdem = DATA.planosTreino.filter(e=>e.socioId===socioId).reduce((m,e)=>Math.max(m,e.ordem), -1);
+  DATA.planosTreino.push({ id: uid(), socioId, nome, seriesReps, nota, ordem: maxOrdem+1 });
+
+  document.getElementById('planoExNome').value = '';
+  document.getElementById('planoExSeriesReps').value = '';
+  document.getElementById('planoExNota').value = '';
+  alternarExercicioPersonalizado();
+  saveData();
+  renderPlanoTreino();
+  showToast('Exercício adicionado ao plano');
+}
+function removerExercicioPlano(id){
+  if(!confirm('Remover este exercício do plano?')) return;
+  DATA.planosTreino = DATA.planosTreino.filter(e=>e.id!==id);
+  saveData();
+  renderPlanoTreino();
+  showToast('Exercício removido');
+}
+
+let planoDragId = null;
+function planoDragStart(event){
+  planoDragId = event.currentTarget.dataset.id;
+  event.currentTarget.classList.add('dragging');
+}
+function planoDragOver(event){
+  event.preventDefault();
+  event.currentTarget.classList.add('drag-over');
+}
+function planoDragEnd(event){
+  event.currentTarget.classList.remove('dragging');
+  document.querySelectorAll('.plano-ex-row').forEach(el=>el.classList.remove('drag-over'));
+}
+function planoDrop(event){
+  event.preventDefault();
+  const targetId = event.currentTarget.dataset.id;
+  event.currentTarget.classList.remove('drag-over');
+  if(!planoDragId || planoDragId===targetId) return;
+
+  const sel = document.getElementById('planoSocioSelect');
+  const socioId = sel.value;
+  const exercicios = DATA.planosTreino
+    .filter(e=>e.socioId===socioId)
+    .sort((a,b)=>a.ordem-b.ordem);
+
+  const fromIdx = exercicios.findIndex(e=>e.id===planoDragId);
+  const toIdx = exercicios.findIndex(e=>e.id===targetId);
+  if(fromIdx===-1 || toIdx===-1) return;
+
+  const [movido] = exercicios.splice(fromIdx, 1);
+  exercicios.splice(toIdx, 0, movido);
+  exercicios.forEach((ex,idx)=>{ ex.ordem = idx; });
+
+  planoDragId = null;
+  saveData();
+  renderPlanoTreino();
+}
+
+const DIAS_SEMANA = [
+  {n:1, c:'Seg'}, {n:2, c:'Ter'}, {n:3, c:'Qua'}, {n:4, c:'Qui'}, {n:5, c:'Sex'}, {n:6, c:'Sáb'}, {n:0, c:'Dom'}
+];
+// Aulas antigas, sem dias definidos, contam como "todos os dias"
+function diasDaAula(c){
+  return (Array.isArray(c.dias) && c.dias.length) ? c.dias : [0,1,2,3,4,5,6];
+}
+function resumoDias(dias){
+  const set = new Set(dias);
+  if(set.size === 7) return 'Todos os dias';
+  if(set.size === 5 && [1,2,3,4,5].every(n=>set.has(n))) return 'Seg–Sex';
+  return DIAS_SEMANA.filter(d=>set.has(d.n)).map(d=>d.c).join(', ');
+}
+function renderClasseDias(selecionados){
+  document.getElementById('classeDias').innerHTML = DIAS_SEMANA.map(d=>`
+    <label class="dia-chip"><input type="checkbox" value="${d.n}" ${selecionados.includes(d.n)?'checked':''}><span>${d.c}</span></label>
+  `).join('');
+}
+function renderHorarios(){
+  const tbody = document.getElementById('horariosTableBody');
+  const lista = [...DATA.aulas].sort((a,b)=>a.hora.localeCompare(b.hora));
+  document.getElementById('horariosEmpty').style.display = lista.length ? 'none':'block';
+  tbody.innerHTML = lista.map(c => `
+    <tr>
+      <td class="mono">${c.hora}</td>
+      <td data-label="Aula">${escapeHtml(c.nome)}</td>
+      <td data-label="Dias">${resumoDias(diasDaAula(c))}</td>
+      <td data-label="Instrutor">${nomeInstrutor(c.instrutorId)}</td>
+      <td data-label="Ocupação">${c.inscritos}/${c.vagas}${Number(c.inscritos)>=Number(c.vagas)?' <span class="tag warn">Cheia</span>':''}</td>
+      <td>
+        <button class="btn-icon-small" onclick="abrirPresencas('${c.id}')">Presenças</button>
+        <button class="btn-icon-small" onclick="openClasseModal('${c.id}')">Editar</button>
+        <button class="btn-danger" onclick="deleteClasse('${c.id}')">Remover</button>
+      </td>
+    </tr>
+  `).join('');
+}
+function populateInstrutorSelect(selectId){
+  const sel = document.getElementById(selectId);
+  sel.innerHTML = '<option value="">Sem instrutor atribuído</option>' +
+    DATA.instrutores.map(i=>`<option value="${i.id}">${escapeHtml(i.nome)}</option>`).join('');
+}
+function openClasseModal(id){
+  populateInstrutorSelect('classeInstrutor');
+  document.getElementById('modalClasseTitle').textContent = id ? 'Editar Aula' : 'Nova Aula';
+  document.getElementById('classeId').value = id || '';
+  let inscricoesAtuais = [];
+  if(id){
+    const c = DATA.aulas.find(x=>x.id===id);
+    document.getElementById('classeHora').value = c.hora;
+    document.getElementById('classeNome').value = c.nome;
+    document.getElementById('classeInstrutor').value = c.instrutorId;
+    document.getElementById('classeVagas').value = c.vagas;
+    inscricoesAtuais = c.inscricoesSocios || [];
+    renderClasseDias(diasDaAula(c));
+  } else {
+    document.getElementById('classeHora').value = '';
+    document.getElementById('classeNome').value = '';
+    document.getElementById('classeVagas').value = 12;
+    renderClasseDias([1,2,3,4,5]);
+  }
+  renderClasseSociosLista(inscricoesAtuais);
+  openModal('modalClasse');
+}
+function renderClasseSociosLista(inscritosIds){
+  const lista = document.getElementById('classeSociosLista');
+  if(!DATA.socios.length){
+    lista.innerHTML = '<div class="empty-state" style="padding:12px 0;">Ainda não há sócios registados.</div>';
+    atualizarContagemClasse();
+    return;
+  }
+  lista.innerHTML = DATA.socios.map(s => `
+    <label class="socio-check-row">
+      <input type="checkbox" value="${s.id}" ${inscritosIds.includes(s.id)?'checked':''} onchange="atualizarContagemClasse()">
+      <span>${escapeHtml(s.nome)}</span>
+    </label>
+  `).join('');
+  atualizarContagemClasse();
+}
+function atualizarContagemClasse(){
+  const marcados = document.querySelectorAll('#classeSociosLista input[type="checkbox"]:checked').length;
+  const vagas = Number(document.getElementById('classeVagas').value)||0;
+  document.getElementById('classeInscritosCount').textContent = marcados;
+  document.getElementById('classeVagasCount').textContent = vagas;
+}
+function saveClasse(){
+  const nome = document.getElementById('classeNome').value.trim();
+  const hora = document.getElementById('classeHora').value;
+  if(!nome || !hora){ showToast('Indica nome e hora da aula'); return; }
+  const id = document.getElementById('classeId').value;
+  const inscricoesSocios = Array.from(document.querySelectorAll('#classeSociosLista input[type="checkbox"]:checked')).map(el=>el.value);
+  const dias = Array.from(document.querySelectorAll('#classeDias input:checked')).map(el=>Number(el.value));
+  if(!dias.length){ showToast('Escolhe pelo menos um dia da semana'); return; }
+  const payload = {
+    hora, nome, dias,
+    instrutorId: document.getElementById('classeInstrutor').value,
+    vagas: Number(document.getElementById('classeVagas').value)||0,
+    inscricoesSocios,
+    inscritos: inscricoesSocios.length
+  };
+  if(id){
+    const c = DATA.aulas.find(x=>x.id===id);
+    Object.assign(c, payload);
+  } else {
+    DATA.aulas.push({ id: uid(), ...payload });
+  }
+  saveData();
+  closeModal('modalClasse');
+  renderAll();
+  showToast('Aula guardada');
+}
+/* ============================================
+   PRESENÇAS POR AULA
+   ============================================
+   Cada sessão = aula + data. Guarda quem estava inscrito nesse dia e quem
+   veio, para as faltas contarem só quem devia estar lá.
+*/
+let PRESENCA_AULA_ID = null;
+function hojeISO(){
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function abrirPresencas(aulaId){
+  const c = DATA.aulas.find(x=>x.id===aulaId);
+  if(!c) return;
+  PRESENCA_AULA_ID = aulaId;
+  document.getElementById('presencaTitulo').textContent = c.nome + ' · ' + c.hora;
+  document.getElementById('presencaData').value = hojeISO();
+  renderListaPresencas();
+  openModal('modalPresenca');
+}
+function renderListaPresencas(){
+  const c = DATA.aulas.find(x=>x.id===PRESENCA_AULA_ID);
+  if(!c) return;
+  const data = document.getElementById('presencaData').value;
+  const lista = document.getElementById('presencaLista');
+  const inscritos = (c.inscricoesSocios||[]).map(id=>DATA.socios.find(s=>s.id===id)).filter(Boolean);
+  if(!inscritos.length){
+    lista.innerHTML = '<div class="empty-state" style="padding:12px 0;">Esta aula não tem sócios inscritos. Inscreve-os em Horários → Editar.</div>';
+    document.getElementById('presencaContagem').textContent = 0;
+    return;
+  }
+  const sessao = (DATA.presencas||[]).find(p=>p.aulaId===c.id && p.data===data);
+  const presentes = sessao ? sessao.presentes : [];
+  lista.innerHTML = inscritos.map(s=>`
+    <label class="socio-check-row">
+      <input type="checkbox" value="${s.id}" ${presentes.includes(s.id)?'checked':''} onchange="atualizarContagemPresencas()">
+      <span>${escapeHtml(s.nome)}</span>
+    </label>
+  `).join('');
+  atualizarContagemPresencas();
+}
+function atualizarContagemPresencas(){
+  document.getElementById('presencaContagem').textContent =
+    document.querySelectorAll('#presencaLista input:checked').length;
+}
+function guardarPresencas(){
+  const c = DATA.aulas.find(x=>x.id===PRESENCA_AULA_ID);
+  if(!c) return;
+  const data = document.getElementById('presencaData').value;
+  if(!data){ showToast('Escolhe a data da aula'); return; }
+  if(data > hojeISO()){ showToast('Não podes registar presenças no futuro'); return; }
+
+  const presentes = Array.from(document.querySelectorAll('#presencaLista input:checked')).map(el=>el.value);
+  if(!DATA.presencas) DATA.presencas = [];
+  const idx = DATA.presencas.findIndex(p=>p.aulaId===c.id && p.data===data);
+  const sessao = {
+    id: idx >= 0 ? DATA.presencas[idx].id : uid(),
+    aulaId: c.id, data, presentes,
+    inscritos: [...(c.inscricoesSocios||[])]
+  };
+  if(idx >= 0) DATA.presencas[idx] = sessao; else DATA.presencas.push(sessao);
+
+  presentes.forEach(id=>{
+    const s = DATA.socios.find(x=>x.id===id);
+    if(s && (!s.ultimaVisita || data > s.ultimaVisita)) s.ultimaVisita = data;
+  });
+  // mantém só os últimos ~5 meses, para os dados não crescerem sem fim
+  const limite = diasAtras(150);
+  DATA.presencas = DATA.presencas.filter(p => p.data >= limite);
+
+  saveData();
+  closeModal('modalPresenca');
+  renderAll();
+  showToast('Presenças guardadas');
+}
+// Quantas sessões seguidas (as mais recentes) o sócio faltou a esta aula
+function faltasConsecutivas(socioId, aulaId){
+  const sessoes = (DATA.presencas||[])
+    .filter(p => p.aulaId===aulaId && (p.inscritos||[]).includes(socioId))
+    .sort((a,b)=>b.data.localeCompare(a.data));
+  let n = 0;
+  for(const p of sessoes){
+    if(p.presentes.includes(socioId)) break;
+    n++;
+  }
+  return n;
+}
+
+function deleteClasse(id){
+  if(!confirm('Remover esta aula?')) return;
+  DATA.aulas = DATA.aulas.filter(c=>c.id!==id);
+  DATA.presencas = (DATA.presencas||[]).filter(p=>p.aulaId!==id);
+  saveData();
+  renderAll();
+  showToast('Aula removida');
+}
+
+/* ============================================
+   RENDER: PAGAMENTOS
+   ============================================ */
+function renderPagamentos(){
+  const tbody = document.getElementById('pagamentosTableBody');
+  const lista = [...DATA.pagamentos].sort((a,b)=> b.data.localeCompare(a.data));
+  document.getElementById('pagamentosEmpty').style.display = lista.length ? 'none':'block';
+
+  const totalPago = DATA.pagamentos.filter(p=>p.estado==='pago').reduce((s,p)=>s+Number(p.valor||0),0);
+  const totalAtraso = DATA.pagamentos.filter(p=>p.estado==='atraso').reduce((s,p)=>s+Number(p.valor||0),0);
+  document.getElementById('pagamentosStats').innerHTML = `
+    <div class="stat-card">
+      <div class="stat-label">Total Pago</div>
+      <div class="stat-value lime">€${totalPago.toLocaleString('pt-PT')}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total em Atraso</div>
+      <div class="stat-value red">€${totalAtraso.toLocaleString('pt-PT')}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Nº de Registos</div>
+      <div class="stat-value">${DATA.pagamentos.length}</div>
+    </div>
+  `;
+
+  tbody.innerHTML = lista.map(p => `
+    <tr>
+      <td data-label="Sócio">${escapeHtml(nomeSocio(p.socioId))}</td>
+      <td class="mono" data-label="Valor">€${Number(p.valor).toLocaleString('pt-PT')}</td>
+      <td data-label="Data">${formatarData(p.data)}</td>
+      <td data-label="Estado">${p.estado==='pago'?'<span class="tag ok">Pago</span>':'<span class="tag warn">Em atraso</span>'}</td>
+      <td><button class="btn-danger" onclick="deletePagamento('${p.id}')">Remover</button></td>
+    </tr>
+  `).join('');
+}
+function nomeSocio(id){
+  const s = DATA.socios.find(x=>x.id===id);
+  return s ? s.nome : '—';
+}
+function openPagamentoModal(){
+  const sel = document.getElementById('pagamentoSocio');
+  sel.innerHTML = DATA.socios.map(s=>`<option value="${s.id}">${escapeHtml(s.nome)}</option>`).join('');
+  document.getElementById('pagamentoValor').value = DATA.config.preco || 35;
+  document.getElementById('pagamentoData').value = new Date().toISOString().slice(0,10);
+  document.getElementById('pagamentoEstado').value = 'pago';
+  openModal('modalPagamento');
+}
+function savePagamento(){
+  const socioId = document.getElementById('pagamentoSocio').value;
+  const valor = Number(document.getElementById('pagamentoValor').value);
+  if(!socioId || !valor){ showToast('Indica sócio e valor'); return; }
+  DATA.pagamentos.push({
+    id: uid(), socioId, valor,
+    data: document.getElementById('pagamentoData').value || new Date().toISOString().slice(0,10),
+    estado: document.getElementById('pagamentoEstado').value
+  });
+  saveData();
+  closeModal('modalPagamento');
+  renderAll();
+  showToast('Pagamento registado');
+}
+function deletePagamento(id){
+  if(!confirm('Remover este pagamento?')) return;
+  DATA.pagamentos = DATA.pagamentos.filter(p=>p.id!==id);
+  saveData();
+  renderAll();
+  showToast('Pagamento removido');
+}
+
+/* ============================================
+   RENDER: COMUNICAÇÃO
+   ============================================ */
+function renderComunicacao(){
+  const list = document.getElementById('comunicacaoList');
+  const lista = [...DATA.mensagens].sort((a,b)=> b.data.localeCompare(a.data));
+  document.getElementById('comunicacaoEmpty').style.display = lista.length ? 'none':'block';
+  list.innerHTML = lista.map(m => `
+    <div class="msg-log">
+      <span class="msg-channel">${escapeHtml(m.canal)}</span>
+      <div class="log-body">
+        <div class="log-title">${escapeHtml(m.destino)}</div>
+        <div class="log-detail">${escapeHtml(m.texto)}</div>
+        <div style="font-size:11px; color:var(--muted); margin-top:4px;">${formatarData(m.data)}</div>
+      </div>
+    </div>
+  `).join('');
+}
+function openMensagemModal(){
+  const sel = document.getElementById('mensagemDestino');
+  sel.innerHTML = '<option value="">Todos os sócios</option>' +
+    DATA.socios.map(s=>`<option value="${s.id}">${escapeHtml(s.nome)}</option>`).join('');
+  document.getElementById('mensagemTexto').value = '';
+  openModal('modalMensagem');
+}
+function saveMensagem(){
+  const texto = document.getElementById('mensagemTexto').value.trim();
+  if(!texto){ showToast('Escreve uma mensagem'); return; }
+  const destinoId = document.getElementById('mensagemDestino').value;
+  const canal = document.getElementById('mensagemCanal').value;
+  const socioAlvo = destinoId ? DATA.socios.find(s=>s.id===destinoId) : null;
+  const nomeDestino = socioAlvo ? socioAlvo.nome : 'Todos os sócios';
+
+  DATA.mensagens.push({
+    id: uid(),
+    destino: nomeDestino,
+    canal,
+    texto,
+    data: new Date().toISOString().slice(0,10)
+  });
+  saveData();
+  closeModal('modalMensagem');
+  renderAll();
+
+  // Envio real só é possível via WhatsApp e para um sócio específico com contacto guardado.
+  if(canal==='WhatsApp' && socioAlvo && socioAlvo.contacto){
+    window.open(`https://wa.me/${socioAlvo.contacto.replace(/\D/g,'')}?text=${encodeURIComponent(texto)}`, '_blank');
+    showToast('Mensagem registada e WhatsApp aberto');
+  } else if(canal==='WhatsApp' && socioAlvo && !socioAlvo.contacto){
+    showToast('Mensagem registada — sem contacto guardado para abrir o WhatsApp');
+  } else {
+    showToast('Mensagem registada (envio por ' + canal + ' simulado)');
+  }
+}
+
+/* ============================================
+   RENDER: INSTRUTORES
+   ============================================ */
+function renderInstrutores(){
+  const grid = document.getElementById('instrutoresGrid');
+  document.getElementById('instrutoresCount').textContent = DATA.instrutores.length + (DATA.instrutores.length===1?' instrutor':' instrutores');
+  document.getElementById('instrutoresEmpty').style.display = DATA.instrutores.length ? 'none':'block';
+  grid.innerHTML = DATA.instrutores.map(i => `
+    <div class="instructor-card">
+      <div class="avatar" style="width:48px;height:48px;font-size:15px;">${iniciais(i.nome)}</div>
+      <div style="flex:1;">
+        <div class="member-name">${escapeHtml(i.nome)}</div>
+        <div class="member-meta">${escapeHtml(i.especialidade||'—')}</div>
+      </div>
+      <div>
+        <button class="btn-icon-small" onclick="openInstrutorModal('${i.id}')">Editar</button>
+        <button class="btn-danger" onclick="deleteInstrutor('${i.id}')">X</button>
+      </div>
+    </div>
+  `).join('');
+}
+function openInstrutorModal(id){
+  document.getElementById('instrutorId').value = id || '';
+  if(id){
+    const i = DATA.instrutores.find(x=>x.id===id);
+    document.getElementById('instrutorNome').value = i.nome;
+    document.getElementById('instrutorEspecialidade').value = i.especialidade || '';
+  } else {
+    document.getElementById('instrutorNome').value = '';
+    document.getElementById('instrutorEspecialidade').value = '';
+  }
+  openModal('modalInstrutor');
+}
+function saveInstrutor(){
+  const nome = document.getElementById('instrutorNome').value.trim();
+  if(!nome){ showToast('Indica o nome do instrutor'); return; }
+  const id = document.getElementById('instrutorId').value;
+  const payload = { nome, especialidade: document.getElementById('instrutorEspecialidade').value.trim() };
+  if(id){
+    Object.assign(DATA.instrutores.find(x=>x.id===id), payload);
+  } else {
+    DATA.instrutores.push({ id: uid(), ...payload });
+  }
+  saveData();
+  closeModal('modalInstrutor');
+  renderAll();
+  showToast('Instrutor guardado');
+}
+function deleteInstrutor(id){
+  const aulasAssociadas = DATA.aulas.filter(c=>c.instrutorId===id);
+  const aviso = aulasAssociadas.length
+    ? `Este instrutor tem ${aulasAssociadas.length} aula(s) atribuída(s). Ao remover, essas aulas ficam sem instrutor. Continuar?`
+    : 'Remover este instrutor?';
+  if(!confirm(aviso)) return;
+  DATA.instrutores = DATA.instrutores.filter(i=>i.id!==id);
+  aulasAssociadas.forEach(c=>{ c.instrutorId = ''; });
+  saveData();
+  renderAll();
+  showToast('Instrutor removido');
+}
+function nomeInstrutor(id){
+  const i = DATA.instrutores.find(x=>x.id===id);
+  return i ? i.nome : 'Sem instrutor atribuído';
+}
+
+/* ============================================
+   GINÁSIO (config) + BACKUP
+   ============================================ */
+function renderGinasioConfig(){
+  document.getElementById('cfgNome').value = DATA.config.nome || '';
+  document.getElementById('cfgMorada').value = DATA.config.morada || '';
+  document.getElementById('cfgContacto').value = DATA.config.contacto || '';
+  document.getElementById('cfgPreco').value = DATA.config.preco || '';
+  const label = document.getElementById('cfgNomeLabel');
+  if(label) label.textContent = DATA.config.nome || 'Ginásio';
+}
+function saveGinasioConfig(){
+  DATA.config = {
+    nome: document.getElementById('cfgNome').value.trim(),
+    morada: document.getElementById('cfgMorada').value.trim(),
+    contacto: document.getElementById('cfgContacto').value.trim(),
+    preco: Number(document.getElementById('cfgPreco').value)||0
+  };
+  saveData();
+  renderGinasioConfig();
+  showToast('Definições guardadas');
+}
+function exportBackup(){
+  const blob = new Blob([JSON.stringify(DATA, null, 2)], { type:'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'ringue-backup.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Backup exportado');
+}
+async function aplicarDadosImportados(imported){
+  const regs = Array.isArray(imported.registosProgresso) ? imported.registosProgresso : [];
+  DATA = Object.assign(defaultData(), imported);
+
+  const del = await sb.from('registos').delete().eq('gym_id', GYM_ID);
+  if(del.error) throw del.error;
+
+  const tiposValidos = ['peso', 'pr', 'checkin'];
+  const rows = regs
+    .filter(r => r && tiposValidos.includes(r.tipo) && r.socioId && r.data)
+    .map(r => ({
+      id: novoId(), gym_id: GYM_ID, socio_id: r.socioId, tipo: r.tipo,
+      valor: (r.valor === undefined || r.valor === null || r.valor === '') ? null : Number(r.valor),
+      exercicio: r.exercicio || null, nota: r.nota || null, data: r.data, foto: r.foto || null
+    }));
+  for(let i = 0; i < rows.length; i += 50){
+    const ins = await sb.from('registos').insert(rows.slice(i, i + 50));
+    if(ins.error) throw ins.error;
+  }
+  DATA.registosProgresso = rows.map(mapearRegisto);
+
+  saveData();
+  renderAll();
+}
+function importBackup(event){
+  const file = event.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = async e => {
+    try{
+      const imported = JSON.parse(e.target.result);
+      if(!imported.socios || !imported.aulas){ throw new Error('Formato inválido'); }
+      const resumo = `${imported.socios.length} sócio(s), ${imported.aulas.length} aula(s), ${(imported.pagamentos||[]).length} pagamento(s)`;
+      if(!confirm(`Importar este backup vai substituir TODOS os dados atuais por: ${resumo}. Esta ação não pode ser desfeita. Continuar?`)) return;
+      await aplicarDadosImportados(imported);
+      showToast('Backup importado com sucesso');
+    }catch(err){
+      console.error(err);
+      showToast('Ficheiro inválido — importação cancelada');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+async function resetAllData(){
+  if(!confirm('Isto apaga TODOS os dados do ginásio (sócios, aulas, pagamentos, planos e registos). Não pode ser desfeito. Continuar?')) return;
+  try{
+    const del = await sb.from('registos').delete().eq('gym_id', GYM_ID);
+    if(del.error) throw del.error;
+    DATA = defaultData();
+    saveData();
+    renderAll();
+    showToast('Dados apagados');
+  }catch(e){
+    console.error(e);
+    showToast('Erro ao apagar — tenta novamente');
+  }
+}
+
+/* ============================================
+   HELPERS
+   ============================================ */
+function iniciais(nome){
+  return nome.split(' ').filter(Boolean).slice(0,2).map(p=>p[0].toUpperCase()).join('');
+}
+function formatarData(iso){
+  if(!iso) return '—';
+  const d = new Date(iso + 'T00:00:00');
+  if(isNaN(d)) return iso;
+  return d.toLocaleDateString('pt-PT', { day:'2-digit', month:'short' });
+}
+function escapeHtml(str){
+  const div = document.createElement('div');
+  div.textContent = str == null ? '' : String(str);
+  return div.innerHTML;
+}
+
+function renderAll(){
+  renderDashboard();
+  renderSocios();
+  renderHorarios();
+  renderPlanosSelect();
+  renderPagamentos();
+  renderComunicacao();
+  renderInstrutores();
+  renderGinasioConfig();
+}
+
+/* ============================================
+   INIT
+   ============================================ */
+(async function arrancar(){
+  DATA = defaultData();
+  const params = new URLSearchParams(window.location.search);
+
+  if(params.has('s') || params.has('g')){
+    // Link do sócio — abre direto no Portal Cliente, sem login
+    await initPortalCliente();
+    showView('client', document.querySelector('.proto-switch button:nth-child(3)'));
+    return;
+  }
+
+  showView('login', document.querySelector('.proto-switch button:nth-child(1)'));
+  if(!sb){ avisoNaoConfigurado(); return; }
+
+  sb.auth.onAuthStateChange((evento) => {
+    if(evento === 'PASSWORD_RECOVERY'){ setTimeout(definirNovaPassword, 0); }
+  });
+  try{
+    const { data } = await sb.auth.getSession();
+    if(data && data.session){ await iniciarSessao(data.session.user); }
+  }catch(e){
+    console.error(e);
+    mostrarMensagemLogin(traduzirErroAuth(e));
+  }
+})();
+</script>
+
+</body>
+</html>
