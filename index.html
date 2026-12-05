@@ -49,6 +49,8 @@
   .view{display:none;}
   .view.active{display:block;}
   #login.view.active{display:flex;}
+  /* Só a vista ativa aparece (sem isto, #manager e #client ficavam sempre visíveis) */
+  .view:not(.active){display:none !important;}
 
   /* ============================================
      VIEW 1 — PAINEL DO GERENTE
@@ -642,7 +644,7 @@
 <!-- ============================================
      VIEW 1 — PAINEL DO GERENTE
      ============================================ -->
-<div id="manager" class="view active">
+<div id="manager" class="view">
   <div class="bottom-nav" id="bottomNav">
     <div class="bottom-nav-item active" data-tab="dashboard" onclick="showTabMobile('dashboard', this)"><span class="nav-icon">▣</span>Painel</div>
     <div class="bottom-nav-item" data-tab="socios" onclick="showTabMobile('socios', this)"><span class="nav-icon">◈</span>Sócios</div>
