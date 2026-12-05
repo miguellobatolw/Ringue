@@ -541,6 +541,26 @@
   .login-footer a{color:var(--lime); text-decoration:none; font-weight:600;}
   .proto-switch{display:none !important;}
   .login-error.info{background:rgba(198,241,53,0.12); color:var(--lime);}
+
+  /* abas Gerente / PT no login */
+  .login-roles{
+    display:flex; gap:4px; background:var(--ink); border-radius:10px; padding:4px;
+    margin-bottom:20px;
+  }
+  .login-roles button{
+    flex:1; background:transparent; border:none; color:var(--muted);
+    padding:9px; border-radius:8px; font-size:13px; font-weight:600; cursor:pointer;
+    font-family:'Inter'; transition:all .15s;
+  }
+  .login-roles button.active{background:var(--panel-2); color:var(--white);}
+  .login-roles button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const submit = document.getElementById('authSubmit');
+  const forgot = document.getElementById('forgotLink');
+  if(mode === 'criar'){
+    submit.textContent = 'Criar conta';
+    forgot.style.display = 'none';
+  }
 </style>
 </head>
 <body>
@@ -563,6 +583,12 @@
     </div>
 
     <div class="login-card">
+      <div class="login-roles">
+        <button class="active" data-role="gerente" onclick="alternarPapel('gerente')">Gerente</button>
+        <button data-role="pt" onclick="alternarPapel('pt')">PT</button>
+      </div>
+
+      <div id="loginGerente">
       <button class="btn-google" onclick="handleGoogleLogin()">
         <svg class="google-g" viewBox="0 0 48 48">
           <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.7-6.1 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l6-6C34.6 5.1 29.6 3 24 3 12.4 3 3 12.4 3 24s9.4 21 21 21 21-9.4 21-21c0-1.2-.1-2.4-.4-3.5z"/>
@@ -592,6 +618,19 @@
       <div class="login-error" id="loginError" style="display:none;"></div>
 
       <button class="btn-block" id="authSubmit" onclick="handleLoginSubmit()">Entrar</button>
+      </div>
+
+      <div id="loginPT" style="display:none;">
+        <div class="login-error info" id="ptSemLink" style="display:none;">Para entrares como PT usa o link pessoal que o gerente te enviou.</div>
+        <div id="ptForm">
+          <div class="form-row" style="margin-bottom:0;">
+            <label class="form-label">PIN</label>
+            <input class="form-input" type="password" id="ptPin" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••" onkeydown="if(event.key==='Enter') entrarPT()">
+          </div>
+          <div class="login-error" id="ptLoginError" style="display:none;"></div>
+          <button class="btn-block" id="ptSubmit" onclick="entrarPT()">Entrar</button>
+        </div>
+      </div>
     </div>
 
     <div class="login-footer">
@@ -816,7 +855,7 @@
         </div>
         <button class="btn-primary" onclick="openPagamentoModal()">+ Registar Pagamento</button>
       </div>
-      <div class="stats-row stats-row-3" id="pagamentosStats"></div>
+      <div class="stats-row" id="pagamentosStats"></div>
       <div class="card" style="padding:0;">
         <table class="data-table">
           <thead>
@@ -877,9 +916,15 @@
           <label class="form-label">Contacto</label>
           <input class="form-input" id="cfgContacto" placeholder="+351 900 000 000">
         </div>
-        <div class="form-row" style="margin-bottom:0;">
+        <div class="form-row">
           <label class="form-label">Preço da mensalidade padrão (€)</label>
           <input class="form-input" type="number" id="cfgPreco" placeholder="35">
+        </div>
+        <div class="form-row" style="margin-bottom:0;">
+          <label class="form-label" style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+            <input type="checkbox" id="cfgMensalidadesAuto" style="width:auto;"> Gerar mensalidades automaticamente
+          </label>
+          <div style="font-size:12px; color:var(--muted); margin-top:6px; line-height:1.5;">Cria a cobrança de cada sócio (planos Mensal, Trimestral e Anual) e passa-a a "Em atraso" depois do vencimento. O preço padrão é multiplicado pelos meses do plano, a não ser que definas um valor na ficha do sócio.</div>
         </div>
         <button class="btn-block" onclick="saveGinasioConfig()">Guardar definições</button>
       </div>
@@ -920,6 +965,21 @@
         <option>Plano Anual</option>
         <option>Aula Avulso</option>
       </select>
+    </div>
+    <div class="form-row">
+      <label class="form-label" style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+        <input type="checkbox" id="socioCobrar" style="width:auto;"> Cobrar mensalidade automaticamente
+      </label>
+    </div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label class="form-label">Dia de vencimento (1–28)</label>
+        <input class="form-input" type="number" min="1" max="28" id="socioDiaVenc" placeholder="1">
+      </div>
+      <div class="form-row">
+        <label class="form-label">Valor por cobrança (€)</label>
+        <input class="form-input" type="number" id="socioValorCobranca" placeholder="Padrão">
+      </div>
     </div>
     <div class="form-row">
       <label class="form-label">Data da última visita</label>
@@ -1086,6 +1146,22 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modalConflito">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title">Dados alterados noutro aparelho</div>
+    </div>
+    <div style="font-size:14px; color:var(--muted); line-height:1.5;">
+      Os dados do ginásio foram alterados noutro aparelho depois de os abrires aqui. Escolhe o que fazer:
+    </div>
+    <div class="modal-actions" style="flex-direction:column;">
+      <button class="btn-block" onclick="resolverConflito('recarregar')">Carregar a versão da nuvem (perde as alterações deste aparelho)</button>
+      <button class="btn-icon-small" style="padding:12px;" onclick="resolverConflito('manter')">Guardar as minhas alterações por cima</button>
+      <button class="btn-icon-small" style="padding:12px;" onclick="exportBackup()">Fazer backup deste aparelho primeiro</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <!-- ============================================
@@ -1158,6 +1234,39 @@
   </div>
 </div>
 
+<!-- ============================================
+     VIEW 3 — ÁREA DO PT (link pessoal + PIN)
+     ============================================ -->
+<div id="pt" class="view">
+  <div style="max-width:760px; margin:0 auto; padding:24px 16px 48px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; gap:12px;">
+      <div>
+        <div class="page-title" id="ptNome">—</div>
+        <div class="page-date" id="ptGinasio">—</div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn-icon-small" onclick="atualizarPT(this)">Atualizar</button>
+        <button class="btn-danger" onclick="sairPT()">Sair</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-head"><div class="card-title">As minhas aulas</div></div>
+      <div id="ptAulas"></div>
+      <div class="empty-state" id="ptAulasEmpty" style="display:none;">Ainda não tens aulas atribuídas.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Os meus sócios</div>
+        <div style="font-size:12px; color:var(--muted);" id="ptSociosCount"></div>
+      </div>
+      <div id="ptSocios"></div>
+      <div class="empty-state" id="ptSociosEmpty" style="display:none;">Ainda não há sócios inscritos nas tuas aulas.</div>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 /* ============================================
@@ -1168,8 +1277,8 @@
    a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
    NUNCA coloques aqui a chave "service_role".
 */
-const SUPABASE_URL = 'COLA_AQUI_O_PROJECT_URL';
-const SUPABASE_ANON_KEY = 'COLA_AQUI_A_CHAVE_ANON_PUBLIC';
+const SUPABASE_URL = 'https://domcnmaljzgunxzndwys.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_j-FGWfpfEiSoN4iMVwrR-w_BGOiNYbL';
 const SB_CONFIGURADO = SUPABASE_URL.indexOf('https://') === 0 && SUPABASE_ANON_KEY.length > 40;
 
 let sb = null;
@@ -1280,6 +1389,7 @@ async function iniciarSessao(user){
   USER_ID = user.id;
   CURRENT_USER = user.email || '';
   await loadData();
+  await carregarPinsPT();
   renderAll();
   atualizarUserBadge();
   showView('manager', document.querySelector('.proto-switch button:nth-child(2)'));
@@ -1289,7 +1399,7 @@ async function handleLogout(){
   if(!confirm('Terminar sessão?')) return;
   try{ if(_pending) await flushSave(); }catch(e){}
   try{ await sb.auth.signOut(); }catch(e){ console.error(e); }
-  CURRENT_USER = null; USER_ID = null; GYM_ID = null;
+  CURRENT_USER = null; USER_ID = null; GYM_ID = null; PT_PINS = []; VERSAO_NUVEM = null; _conflito = false;
   DATA = defaultData();
   document.getElementById('loginEmail').value = '';
   document.getElementById('loginPassword').value = '';
@@ -1371,18 +1481,21 @@ function mapearRegisto(r){
 
 async function loadData(){
   DADOS_NOVOS = false;
-  const { data: gym, error } = await sb.from('gyms').select('id, data').eq('owner_id', USER_ID).maybeSingle();
+  const { data: gym, error } = await sb.from('gyms').select('id, data, updated_at').eq('owner_id', USER_ID).maybeSingle();
   if(error) throw error;
 
   if(!gym){
     DATA = defaultData();
-    const ins = await sb.from('gyms').insert({ owner_id: USER_ID, data: dadosSemRegistos() }).select('id').single();
+    const ins = await sb.from('gyms').insert({ owner_id: USER_ID, data: dadosSemRegistos() }).select('id, updated_at').single();
     if(ins.error) throw ins.error;
     GYM_ID = ins.data.id;
+    VERSAO_NUVEM = ins.data.updated_at;
     DADOS_NOVOS = true;
   } else {
     GYM_ID = gym.id;
+    VERSAO_NUVEM = gym.updated_at;
     DATA = Object.assign(defaultData(), gym.data || {});
+    if(processarMensalidades()) saveData();
   }
 
   const { data: regs, error: errRegs } = await sb
@@ -1403,6 +1516,8 @@ async function loadData(){
 
 /* Gravação na nuvem (com pequeno atraso para juntar várias alterações seguidas) */
 let _saveTimer = null, _saving = false, _pending = false;
+let VERSAO_NUVEM = null;   // updated_at da última versão que este aparelho viu/gravou
+let _conflito = false;     // true enquanto o gerente decide como resolver um conflito
 function saveData(){
   if(!sb || !GYM_ID) return;
   _pending = true;
@@ -1411,14 +1526,25 @@ function saveData(){
 }
 async function flushSave(){
   clearTimeout(_saveTimer);
+  if(_conflito) return;
   if(_saving){ _saveTimer = setTimeout(flushSave, 300); return; }
   if(!_pending || !sb || !GYM_ID) return;
   _pending = false; _saving = true;
   try{
-    const { error } = await sb.from('gyms')
+    // Só grava se a nuvem ainda estiver na versão que este aparelho viu.
+    // Se outro aparelho gravou entretanto, nenhuma linha é alterada → conflito.
+    let q = sb.from('gyms')
       .update({ data: dadosSemRegistos(), updated_at: new Date().toISOString() })
       .eq('id', GYM_ID);
+    if(VERSAO_NUVEM) q = q.eq('updated_at', VERSAO_NUVEM);
+    const { data: linhas, error } = await q.select('updated_at');
     if(error) throw error;
+    if(!linhas || !linhas.length){
+      _pending = true;
+      mostrarConflito();
+      return;
+    }
+    VERSAO_NUVEM = linhas[0].updated_at;
   }catch(e){
     console.error('Erro ao guardar na nuvem', e);
     _pending = true;
@@ -1428,6 +1554,63 @@ async function flushSave(){
     _saving = false;
   }
 }
+
+/* --- Conflitos entre aparelhos --- */
+function mostrarConflito(){
+  if(_conflito) return;
+  _conflito = true;
+  openModal('modalConflito');
+}
+async function resolverConflito(escolha){
+  const botoes = document.querySelectorAll('#modalConflito button');
+  botoes.forEach(b => { b.disabled = true; });
+  try{
+    if(escolha === 'recarregar'){
+      _pending = false;
+      clearTimeout(_saveTimer);
+      await loadData();
+      await carregarPinsPT();
+      renderAll();
+      showToast('Dados atualizados com a versão da nuvem');
+    } else {
+      const { data, error } = await sb.from('gyms').select('updated_at').eq('id', GYM_ID).single();
+      if(error) throw error;
+      VERSAO_NUVEM = data.updated_at;
+      _pending = true;
+    }
+    _conflito = false;
+    closeModal('modalConflito');
+    if(escolha !== 'recarregar') flushSave();
+  }catch(e){
+    console.error(e);
+    showToast('Sem ligação — tenta de novo');
+  }finally{
+    botoes.forEach(b => { b.disabled = false; });
+  }
+}
+// Ao voltar à app, se outro aparelho alterou os dados e aqui não há nada por gravar,
+// atualiza em silêncio (assim quase nunca se chega a haver conflito).
+let _verificando = false;
+async function verificarVersaoNuvem(){
+  if(_verificando || !sb || !GYM_ID || !USER_ID || _saving || _pending || _conflito) return;
+  if(document.querySelector('.modal-overlay.active')) return;
+  _verificando = true;
+  try{
+    const { data, error } = await sb.from('gyms').select('updated_at').eq('id', GYM_ID).maybeSingle();
+    if(error || !data || data.updated_at === VERSAO_NUVEM) return;
+    if(_saving || _pending || _conflito) return;
+    await loadData();
+    await carregarPinsPT();
+    renderAll();
+    showToast('Dados atualizados (alterados noutro aparelho)');
+  }catch(e){
+    console.error(e);
+  }finally{
+    _verificando = false;
+  }
+}
+document.addEventListener('visibilitychange', () => { if(!document.hidden) verificarVersaoNuvem(); });
+window.addEventListener('focus', verificarVersaoNuvem);
 window.addEventListener('pagehide', () => { if(_pending) flushSave(); });
 document.addEventListener('visibilitychange', () => { if(document.hidden && _pending) flushSave(); });
 
@@ -1467,7 +1650,7 @@ function showView(id, btn){
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   document.getElementById(id).classList.add('active');
   document.querySelectorAll('.proto-switch button').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
+  if(btn) btn.classList.add('active');
 }
 function toggleAuth(mode, btn){
   AUTH_MODE = mode;
@@ -1618,7 +1801,7 @@ function renderPortalCliente(){
         <div class="log-date">${dataLabel}</div>
         <div class="log-body">
           <div class="log-title">${titulo}</div>
-          ${r.foto ? `<img src="${r.foto}" style="width:100%; max-width:200px; border-radius:8px; margin:6px 0; display:block;">` : ''}
+          ${fotoSegura(r.foto) ? `<img src="${r.foto}" style="width:100%; max-width:200px; border-radius:8px; margin:6px 0; display:block;">` : (r.temFoto ? `<button type="button" onclick="carregarFotoRegisto('${escapeHtml(r.id)}', this)" style="background:none; border:1px solid var(--line); color:var(--lime); font-size:12px; font-weight:600; padding:6px 12px; border-radius:8px; margin:6px 0; cursor:pointer;">📷 Ver foto</button>` : '')}
           <div class="log-detail">${r.nota ? escapeHtml(r.nota) : 'Sem nota'}</div>
           ${badge}
         </div>
@@ -1660,6 +1843,36 @@ function removerFotoCheckin(){
   document.getElementById('checkinFotoPreview').style.display = 'none';
   document.getElementById('checkinFotoImg').src = '';
 }
+// Só aceita imagens em base64 bem formadas (evita HTML malicioso dentro do atributo src)
+function fotoSegura(f){
+  return typeof f === 'string' && /^data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+\/=]+$/i.test(f);
+}
+
+// As fotos antigas não vêm no carregamento inicial (para o portal abrir depressa):
+// vão-se buscar só quando o sócio toca em "Ver foto".
+async function carregarFotoRegisto(id, btn){
+  if(!CLIENT_CONTEXT || !sb) return;
+  const { gymId, slug, dadosGinasio } = CLIENT_CONTEXT;
+  btn.disabled = true;
+  btn.textContent = 'A carregar…';
+  try{
+    const { data, error } = await sb.rpc('portal_get_foto', { p_gym: gymId, p_slug: slug, p_id: id });
+    if(error) throw error;
+    if(!fotoSegura(data)) throw new Error('foto_invalida');
+    const reg = dadosGinasio.registosProgresso.find(r => r.id === id);
+    if(reg) reg.foto = data;
+    const img = document.createElement('img');
+    img.src = data;
+    img.style.cssText = 'width:100%; max-width:200px; border-radius:8px; margin:6px 0; display:block;';
+    btn.replaceWith(img);
+  }catch(e){
+    console.error(e);
+    btn.disabled = false;
+    btn.textContent = '📷 Ver foto';
+    showToast('Não foi possível carregar a foto');
+  }
+}
+
 async function registarCheckinHoje(){
   if(!CLIENT_CONTEXT){ showToast('Link inválido'); return; }
   const { dadosGinasio, socio, gymId, slug } = CLIENT_CONTEXT;
@@ -1679,7 +1892,7 @@ async function registarCheckinHoje(){
     showToast(dup ? 'Já registaste o treino de hoje 💪' : 'Erro ao guardar — tenta novamente');
     return;
   }
-  dadosGinasio.registosProgresso.push(reg);
+  dadosGinasio.registosProgresso.push(Object.assign({}, reg, { temFoto: !!reg.foto }));
   removerFotoCheckin();
   renderPortalCliente();
   showToast('Treino de hoje registado! 💪');
@@ -2029,6 +2242,9 @@ function openSocioModal(id){
     document.getElementById('socioNome').value = s.nome;
     document.getElementById('socioContacto').value = s.contacto || '';
     document.getElementById('socioPlano').value = s.plano;
+    document.getElementById('socioCobrar').checked = s.cobrar !== false;
+    document.getElementById('socioDiaVenc').value = s.diaVenc || '';
+    document.getElementById('socioValorCobranca').value = s.valorCobranca || '';
     document.getElementById('socioUltimaVisita').value = s.ultimaVisita;
     const aulasSocio = DATA.aulas.filter(c => (c.inscricoesSocios||[]).includes(id));
     aulasWrap.style.display = 'block';
@@ -2039,6 +2255,9 @@ function openSocioModal(id){
     document.getElementById('socioNome').value = '';
     document.getElementById('socioContacto').value = '';
     document.getElementById('socioPlano').value = 'Plano Mensal';
+    document.getElementById('socioCobrar').checked = true;
+    document.getElementById('socioDiaVenc').value = Math.min(28, new Date().getDate());
+    document.getElementById('socioValorCobranca').value = '';
     document.getElementById('socioUltimaVisita').value = new Date().toISOString().slice(0,10);
     aulasWrap.style.display = 'none';
   }
@@ -2052,6 +2271,9 @@ function saveSocio(){
     nome,
     contacto: document.getElementById('socioContacto').value.trim(),
     plano: document.getElementById('socioPlano').value,
+    cobrar: document.getElementById('socioCobrar').checked,
+    diaVenc: Math.min(28, Math.max(1, Number(document.getElementById('socioDiaVenc').value) || 1)),
+    valorCobranca: Number(document.getElementById('socioValorCobranca').value) || null,
     ultimaVisita: document.getElementById('socioUltimaVisita').value || new Date().toISOString().slice(0,10)
   };
   if(id){
@@ -2061,10 +2283,11 @@ function saveSocio(){
   } else {
     const novoId = uid();
     const slug = gerarSlugUnico(nome, DATA.socios, novoId);
-    const novoSocio = { id: novoId, slug, estado:'ativo', ...payload };
+    const novoSocio = { id: novoId, slug, estado:'ativo', cobrarDesde: hojeISO().slice(0,7), ...payload };
     novoSocio.estado = calcularEstadoSocio(novoSocio);
     DATA.socios.push(novoSocio);
   }
+  processarMensalidades();
   saveData();
   closeModal('modalSocio');
   renderAll();
@@ -2553,33 +2776,43 @@ function deleteClasse(id){
    ============================================ */
 function renderPagamentos(){
   const tbody = document.getElementById('pagamentosTableBody');
-  const lista = [...DATA.pagamentos].sort((a,b)=> b.data.localeCompare(a.data));
+  const visiveis = DATA.pagamentos.filter(p => p.estado !== 'anulado');
+  const lista = [...visiveis].sort((a,b)=> b.data.localeCompare(a.data));
   document.getElementById('pagamentosEmpty').style.display = lista.length ? 'none':'block';
 
-  const totalPago = DATA.pagamentos.filter(p=>p.estado==='pago').reduce((s,p)=>s+Number(p.valor||0),0);
-  const totalAtraso = DATA.pagamentos.filter(p=>p.estado==='atraso').reduce((s,p)=>s+Number(p.valor||0),0);
+  const soma = est => visiveis.filter(p=>p.estado===est).reduce((s,p)=>s+Number(p.valor||0),0);
   document.getElementById('pagamentosStats').innerHTML = `
     <div class="stat-card">
       <div class="stat-label">Total Pago</div>
-      <div class="stat-value lime">€${totalPago.toLocaleString('pt-PT')}</div>
+      <div class="stat-value lime">€${soma('pago').toLocaleString('pt-PT')}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">A Receber</div>
+      <div class="stat-value">€${soma('pendente').toLocaleString('pt-PT')}</div>
     </div>
     <div class="stat-card">
       <div class="stat-label">Total em Atraso</div>
-      <div class="stat-value red">€${totalAtraso.toLocaleString('pt-PT')}</div>
+      <div class="stat-value red">€${soma('atraso').toLocaleString('pt-PT')}</div>
     </div>
     <div class="stat-card">
       <div class="stat-label">Nº de Registos</div>
-      <div class="stat-value">${DATA.pagamentos.length}</div>
+      <div class="stat-value">${visiveis.length}</div>
     </div>
   `;
 
+  const tagEstadoPag = e => e==='pago' ? '<span class="tag ok">Pago</span>'
+                          : e==='pendente' ? '<span class="tag neutral">Pendente</span>'
+                          : '<span class="tag warn">Em atraso</span>';
   tbody.innerHTML = lista.map(p => `
     <tr>
       <td data-label="Sócio">${escapeHtml(nomeSocio(p.socioId))}</td>
       <td class="mono" data-label="Valor">€${Number(p.valor).toLocaleString('pt-PT')}</td>
-      <td data-label="Data">${formatarData(p.data)}</td>
-      <td data-label="Estado">${p.estado==='pago'?'<span class="tag ok">Pago</span>':'<span class="tag warn">Em atraso</span>'}</td>
-      <td><button class="btn-danger" onclick="deletePagamento('${p.id}')">Remover</button></td>
+      <td data-label="Data">${p.estado==='pago' ? '' : 'Vence '}${formatarData(p.data)}</td>
+      <td data-label="Estado">${tagEstadoPag(p.estado)}</td>
+      <td>
+        ${p.estado==='pago' ? '' : `<button class="btn-icon-small" onclick="marcarPago('${p.id}')">Marcar pago</button> `}
+        <button class="btn-danger" onclick="deletePagamento('${p.id}')">${p.auto && p.estado!=='pago' ? 'Anular' : 'Remover'}</button>
+      </td>
     </tr>
   `).join('');
 }
@@ -2609,12 +2842,90 @@ function savePagamento(){
   renderAll();
   showToast('Pagamento registado');
 }
-function deletePagamento(id){
-  if(!confirm('Remover este pagamento?')) return;
-  DATA.pagamentos = DATA.pagamentos.filter(p=>p.id!==id);
+function marcarPago(id){
+  const p = DATA.pagamentos.find(x=>x.id===id);
+  if(!p) return;
+  p.estado = 'pago';
+  p.data = hojeISO(); // data em que foi pago
   saveData();
   renderAll();
-  showToast('Pagamento removido');
+  showToast('Marcado como pago');
+}
+function deletePagamento(id){
+  const p = DATA.pagamentos.find(x=>x.id===id);
+  if(!p) return;
+  // Uma cobrança automática por pagar fica "anulada" (em vez de apagada)
+  // para o sistema não a voltar a criar no mês seguinte ao abrir a app.
+  const anular = p.auto && p.estado !== 'pago';
+  if(!confirm(anular ? 'Anular esta cobrança? Deixa de contar como a receber ou em atraso.' : 'Remover este pagamento?')) return;
+  if(anular){ p.estado = 'anulado'; }
+  else { DATA.pagamentos = DATA.pagamentos.filter(x=>x.id!==id); }
+  saveData();
+  renderAll();
+  showToast(anular ? 'Cobrança anulada' : 'Pagamento removido');
+}
+
+/* ============================================
+   MENSALIDADES AUTOMÁTICAS
+   ============================================
+   Para cada sócio com plano Mensal / Trimestral / Anual cria a cobrança de
+   cada período (estado "pendente") com o vencimento escolhido, e passa a
+   "atraso" as pendentes cujo vencimento já passou. Corre ao abrir a app e
+   ao guardar um sócio; nunca duplica (cada cobrança tem o mês em "mes").
+*/
+const PERIODO_MESES = { 'Plano Mensal': 1, 'Plano Trimestral': 3, 'Plano Anual': 12 };
+function periodoMeses(plano){ return PERIODO_MESES[plano] || 0; }
+function somarMeses(mes, n){
+  const [a, b] = mes.split('-').map(Number);
+  const t = a * 12 + (b - 1) + n;
+  return Math.floor(t / 12) + '-' + String(t % 12 + 1).padStart(2, '0');
+}
+function somarDiasISO(iso, n){
+  const [a, b, c] = iso.split('-').map(Number);
+  const d = new Date(a, b - 1, c + n);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function valorCobrancaSocio(s){
+  const v = Number(s.valorCobranca);
+  return v > 0 ? v : (Number(DATA.config.preco) || 0) * periodoMeses(s.plano);
+}
+function processarMensalidades(){
+  if(!DATA.pagamentos) DATA.pagamentos = [];
+  const hoje = hojeISO();
+  const mesHoje = hoje.slice(0, 7);
+  let mudou = false;
+
+  if(DATA.config && DATA.config.mensalidadesAuto){
+    DATA.socios.forEach(s => {
+      const passo = periodoMeses(s.plano);
+      if(!passo || s.cobrar === false) return;
+      if(s.cobrar === undefined){ s.cobrar = true; mudou = true; }
+      if(!s.cobrarDesde){ s.cobrarDesde = mesHoje; mudou = true; }   // sem cobranças retroativas
+      if(!s.diaVenc){ s.diaVenc = 1; mudou = true; }
+      const valor = valorCobrancaSocio(s);
+      if(!(valor > 0)) return;
+
+      let mes = s.cobrarDesde;
+      for(let n = 0; mes <= mesHoje && n < 24; n++){
+        const jaTem = DATA.pagamentos.some(x => x.socioId === s.id &&
+          (x.mes === mes || (!x.mes && x.estado === 'pago' && (x.data || '').slice(0, 7) === mes)));
+        if(!jaTem){
+          let venc = mes + '-' + String(Math.min(28, Math.max(1, Number(s.diaVenc) || 1))).padStart(2, '0');
+          // primeira cobrança do mês atual com o vencimento já passado: dá 7 dias de prazo
+          // (cobranças de meses anteriores ficam mesmo em atraso)
+          if(mes === s.cobrarDesde && mes === mesHoje && venc < hoje) venc = somarDiasISO(hoje, 7);
+          DATA.pagamentos.push({ id: uid(), socioId: s.id, valor, data: venc, vencimento: venc, mes, estado: 'pendente', auto: true });
+          mudou = true;
+        }
+        mes = somarMeses(mes, passo);
+      }
+    });
+  }
+
+  DATA.pagamentos.forEach(p => {
+    if(p.estado === 'pendente' && p.vencimento && p.vencimento < hoje){ p.estado = 'atraso'; mudou = true; }
+  });
+  return mudou;
 }
 
 /* ============================================
@@ -2685,8 +2996,11 @@ function renderInstrutores(){
       <div style="flex:1;">
         <div class="member-name">${escapeHtml(i.nome)}</div>
         <div class="member-meta">${escapeHtml(i.especialidade||'—')}</div>
+        <div style="margin-top:6px;">${PT_PINS.includes(i.id) ? '<span class="tag ok">PIN definido</span>' : '<span class="tag neutral">Sem PIN</span>'}</div>
       </div>
-      <div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+        <button class="btn-icon-small" onclick="definirPinPT('${i.id}')">${PT_PINS.includes(i.id) ? 'Mudar PIN' : 'Definir PIN'}</button>
+        ${PT_PINS.includes(i.id) ? `<button class="btn-icon-small" onclick="copiarLinkPT('${i.id}', this)">Link PT</button>` : ''}
         <button class="btn-icon-small" onclick="openInstrutorModal('${i.id}')">Editar</button>
         <button class="btn-danger" onclick="deleteInstrutor('${i.id}')">X</button>
       </div>
@@ -2727,6 +3041,8 @@ function deleteInstrutor(id){
     : 'Remover este instrutor?';
   if(!confirm(aviso)) return;
   DATA.instrutores = DATA.instrutores.filter(i=>i.id!==id);
+  PT_PINS = PT_PINS.filter(x=>x!==id);
+  if(sb){ sb.rpc('remover_pin_pt', { p_instrutor: id }).then(({ error }) => { if(error) console.error(error); }); }
   aulasAssociadas.forEach(c=>{ c.instrutorId = ''; });
   saveData();
   renderAll();
@@ -2745,19 +3061,32 @@ function renderGinasioConfig(){
   document.getElementById('cfgMorada').value = DATA.config.morada || '';
   document.getElementById('cfgContacto').value = DATA.config.contacto || '';
   document.getElementById('cfgPreco').value = DATA.config.preco || '';
+  document.getElementById('cfgMensalidadesAuto').checked = !!DATA.config.mensalidadesAuto;
   const label = document.getElementById('cfgNomeLabel');
   if(label) label.textContent = DATA.config.nome || 'Ginásio';
 }
 function saveGinasioConfig(){
-  DATA.config = {
+  const caixa = document.getElementById('cfgMensalidadesAuto');
+  const ligar = caixa.checked;
+  const estavaLigado = !!DATA.config.mensalidadesAuto;
+  if(ligar && !estavaLigado &&
+     !confirm('Vão ser criadas as cobranças do período atual para os sócios com plano Mensal, Trimestral ou Anual (a primeira com 7 dias de prazo, se o vencimento já passou). Continuar?')){
+    caixa.checked = false;
+    return;
+  }
+  DATA.config = Object.assign({}, DATA.config, {
     nome: document.getElementById('cfgNome').value.trim(),
     morada: document.getElementById('cfgMorada').value.trim(),
     contacto: document.getElementById('cfgContacto').value.trim(),
-    preco: Number(document.getElementById('cfgPreco').value)||0
-  };
+    preco: Number(document.getElementById('cfgPreco').value)||0,
+    mensalidadesAuto: ligar
+  });
+  const antes = DATA.pagamentos.length;
+  processarMensalidades();
+  const novas = DATA.pagamentos.length - antes;
   saveData();
-  renderGinasioConfig();
-  showToast('Definições guardadas');
+  renderAll();
+  showToast(ligar && !estavaLigado ? `Mensalidades automáticas ativas — ${novas} cobrança(s) criada(s)` : 'Definições guardadas');
 }
 function exportBackup(){
   const blob = new Blob([JSON.stringify(DATA, null, 2)], { type:'application/json' });
@@ -2845,6 +3174,188 @@ function escapeHtml(str){
   return div.innerHTML;
 }
 
+/* ============================================
+   ÁREA DO PT — link ?g=<ginásio>&pt=<instrutor> + PIN
+   ============================================
+   O PIN nunca está no código: fica guardado cifrado no Supabase e é
+   verificado por uma função segura (5 falhas = bloqueio de 15 minutos).
+   O PT só vê as suas aulas, os sócios inscritos nelas e os planos de
+   treino desses sócios — sem contactos nem pagamentos.
+*/
+let PT_LINK = null;      // { gymId, instrutorId } vindo do link
+let PT_CONTEXT = null;   // { gymId, instrutorId, pin, dados } — só em memória
+let PT_PINS = [];        // ids dos instrutores com PIN (lado do gerente)
+
+function alternarPapel(papel){
+  document.querySelectorAll('.login-roles button').forEach(b => b.classList.toggle('active', b.dataset.role === papel));
+  document.getElementById('loginGerente').style.display = papel === 'gerente' ? 'block' : 'none';
+  document.getElementById('loginPT').style.display = papel === 'pt' ? 'block' : 'none';
+  document.getElementById('ptSemLink').style.display = PT_LINK ? 'none' : 'block';
+  document.getElementById('ptForm').style.display = PT_LINK ? 'block' : 'none';
+}
+function mostrarErroPT(msg){
+  const box = document.getElementById('ptLoginError');
+  box.textContent = msg;
+  box.style.display = 'block';
+}
+function traduzirMotivoPT(d){
+  switch(d && d.motivo){
+    case 'pin_incorreto': return 'PIN incorreto. Restam ' + d.restantes + ' tentativa(s).';
+    case 'bloqueado': return 'Demasiadas tentativas. Tenta de novo daqui a ' + d.minutos + ' min.';
+    case 'sem_pin': return 'Ainda não tens PIN. Pede ao gerente para o definir.';
+    default: return 'Link inválido. Pede um novo link ao gerente.';
+  }
+}
+async function ptPedirDados(gymId, instrutorId, pin){
+  const { data, error } = await sb.rpc('pt_get', { p_gym: gymId, p_instrutor: instrutorId, p_pin: pin });
+  if(error) throw error;
+  return data || { ok: false, motivo: 'link_invalido' };
+}
+async function entrarPT(){
+  document.getElementById('ptLoginError').style.display = 'none';
+  const pin = document.getElementById('ptPin').value.trim();
+  if(!sb){ mostrarErroPT('A app ainda não está ligada ao Supabase.'); return; }
+  if(!PT_LINK){ mostrarErroPT('Usa o link pessoal que o gerente te enviou.'); return; }
+  if(!/^[0-9]{4,6}$/.test(pin)){ mostrarErroPT('O PIN tem 4 a 6 números.'); return; }
+
+  const btn = document.getElementById('ptSubmit');
+  btn.disabled = true; btn.textContent = 'A aguardar…';
+  try{
+    const dados = await ptPedirDados(PT_LINK.gymId, PT_LINK.instrutorId, pin);
+    if(!dados.ok){ mostrarErroPT(traduzirMotivoPT(dados)); return; }
+    PT_CONTEXT = { gymId: PT_LINK.gymId, instrutorId: PT_LINK.instrutorId, pin, dados };
+    document.getElementById('ptPin').value = '';
+    renderPT();
+    showView('pt', null);
+  }catch(e){
+    console.error(e);
+    mostrarErroPT(traduzirErroAuth(e));
+  }finally{
+    btn.disabled = false; btn.textContent = 'Entrar';
+  }
+}
+function sairPT(){
+  PT_CONTEXT = null;
+  document.getElementById('ptPin').value = '';
+  showView('login', null);
+  alternarPapel('pt');
+}
+async function atualizarPT(btn){
+  if(!PT_CONTEXT) return;
+  btn.disabled = true;
+  try{
+    const dados = await ptPedirDados(PT_CONTEXT.gymId, PT_CONTEXT.instrutorId, PT_CONTEXT.pin);
+    if(!dados.ok){ sairPT(); mostrarErroPT('A sessão terminou. Entra de novo com o PIN.'); return; }
+    PT_CONTEXT.dados = dados;
+    renderPT();
+    showToast('Atualizado');
+  }catch(e){
+    console.error(e);
+    showToast('Sem ligação — tenta de novo');
+  }finally{
+    btn.disabled = false;
+  }
+}
+function renderPT(){
+  const d = PT_CONTEXT.dados;
+  document.getElementById('ptNome').textContent = d.instrutor.nome;
+  document.getElementById('ptGinasio').textContent = d.ginasio;
+
+  const socios = d.socios || [];
+  const planos = d.planos || [];
+  const porId = {};
+  socios.forEach(s => { porId[s.id] = s; });
+
+  const aulas = [...(d.aulas || [])].sort((a,b) => (a.hora || '').localeCompare(b.hora || ''));
+  document.getElementById('ptAulasEmpty').style.display = aulas.length ? 'none' : 'block';
+  document.getElementById('ptAulas').innerHTML = aulas.map(c => {
+    const nomes = (c.inscricoesSocios || []).map(id => porId[id]).filter(Boolean).map(s => escapeHtml(s.nome)).join(', ');
+    return `
+      <div class="member-row">
+        <div class="mono" style="font-size:16px; font-weight:700; min-width:52px;">${escapeHtml(c.hora)}</div>
+        <div style="flex:1;">
+          <div class="member-name">${escapeHtml(c.nome)}</div>
+          <div class="member-meta">${escapeHtml(resumoDias(diasDaAula(c)))} · ${(c.inscricoesSocios || []).length}${c.vagas ? '/' + Number(c.vagas) : ''} inscritos</div>
+          ${nomes ? `<div class="member-meta">${nomes}</div>` : ''}
+        </div>
+      </div>`;
+  }).join('');
+
+  const lista = [...socios].sort((a,b) => (a.nome || '').localeCompare(b.nome || '', 'pt'));
+  document.getElementById('ptSociosEmpty').style.display = lista.length ? 'none' : 'block';
+  document.getElementById('ptSociosCount').textContent = lista.length ? lista.length + (lista.length === 1 ? ' sócio' : ' sócios') : '';
+  document.getElementById('ptSocios').innerHTML = lista.map(s => {
+    const plano = planos.filter(e => e.socioId === s.id).sort((a,b) => (a.ordem || 0) - (b.ordem || 0));
+    const planoHtml = plano.length
+      ? plano.map(e => `
+          <div style="padding:8px 0; border-top:1px solid var(--line);">
+            <div style="font-size:13px; font-weight:600;">${escapeHtml(e.nome)} <span class="mono" style="color:var(--lime);">${escapeHtml(e.seriesReps || '')}</span></div>
+            ${e.nota ? `<div class="member-meta">${escapeHtml(e.nota)}</div>` : ''}
+          </div>`).join('')
+      : '<div class="member-meta" style="padding:8px 0;">Sem plano de treino definido.</div>';
+    return `
+      <details style="border-bottom:1px solid var(--line); padding:10px 0;">
+        <summary style="display:flex; align-items:center; gap:12px; cursor:pointer; list-style:none;">
+          <div class="avatar">${escapeHtml(iniciais(s.nome || ''))}</div>
+          <div style="flex:1;">
+            <div class="member-name">${escapeHtml(s.nome)}</div>
+            <div class="member-meta">Última visita: ${formatarData(s.ultimaVisita)}</div>
+          </div>
+          ${tagEstado(s.estado)}
+        </summary>
+        <div style="margin-top:8px; padding-left:50px;">${planoHtml}</div>
+      </details>`;
+  }).join('');
+}
+
+/* --- Lado do gerente: definir PIN e partilhar o link --- */
+async function carregarPinsPT(){
+  PT_PINS = [];
+  if(!sb) return;
+  try{
+    const { data, error } = await sb.rpc('pins_pt_definidos');
+    if(!error && Array.isArray(data)) PT_PINS = data;
+  }catch(e){ console.error(e); }
+}
+async function aguardarGravacao(){
+  if(_pending) flushSave();
+  for(let n = 0; n < 30 && (_saving || _pending); n++){
+    await new Promise(r => setTimeout(r, 200));
+  }
+}
+async function definirPinPT(id){
+  const i = DATA.instrutores.find(x => x.id === id);
+  if(!i) return;
+  const pin = prompt('Define o PIN de ' + i.nome + ' (4 a 6 números):');
+  if(pin === null) return;
+  if(!/^[0-9]{4,6}$/.test(pin.trim())){ showToast('O PIN tem de ter 4 a 6 números'); return; }
+  await aguardarGravacao(); // o instrutor tem de já estar guardado na nuvem
+  const { error } = await sb.rpc('definir_pin_pt', { p_instrutor: id, p_pin: pin.trim() });
+  if(error){
+    console.error(error);
+    const m = (error.message || '');
+    showToast(m.includes('instrutor_invalido') ? 'Guarda primeiro o instrutor e tenta de novo'
+            : (m.includes('schema cache') || m.includes('function')) ? 'Corre o supabase-setup_v3.sql no Supabase'
+            : 'Não foi possível guardar o PIN');
+    return;
+  }
+  if(!PT_PINS.includes(id)) PT_PINS.push(id);
+  renderInstrutores();
+  showToast('PIN guardado ✔');
+}
+function linkPT(id){
+  return window.location.origin + window.location.pathname + '?g=' + encodeURIComponent(GYM_ID) + '&pt=' + encodeURIComponent(id);
+}
+function copiarLinkPT(id, btn){
+  const url = linkPT(id);
+  const feito = () => { const t = btn.textContent; btn.textContent = 'Copiado ✔'; setTimeout(() => { btn.textContent = t; }, 1500); };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(url).then(feito).catch(() => prompt('Copia este link:', url));
+  } else {
+    prompt('Copia este link:', url);
+  }
+}
+
 function renderAll(){
   renderDashboard();
   renderSocios();
@@ -2862,6 +3373,15 @@ function renderAll(){
 (async function arrancar(){
   DATA = defaultData();
   const params = new URLSearchParams(window.location.search);
+
+  if(params.has('pt') && params.has('g')){
+    // Link do PT — abre no login, separador PT, a pedir o PIN
+    PT_LINK = { gymId: params.get('g'), instrutorId: params.get('pt') };
+    showView('login', null);
+    alternarPapel('pt');
+    if(!sb) mostrarErroPT('A app ainda não está ligada ao Supabase.');
+    return;
+  }
 
   if(params.has('s') || params.has('g')){
     // Link do sócio — abre direto no Portal Cliente, sem login
