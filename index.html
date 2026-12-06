@@ -309,7 +309,8 @@
     .page-title{font-size:28px;}
     .stats-row, .stats-row-3{grid-template-columns:1fr 1fr; gap:10px;}
     .stat-value{font-size:28px;}
-    .grid-2{grid-template-columns:1fr; gap:16px;}
+    .grid-2{grid-template-columns:minmax(0,1fr); gap:16px;}
+    .grid-2 > *{min-width:0;}
     .toolbar{flex-direction:column; align-items:stretch;}
     .search-input, .filter-select{width:100%;}
 
@@ -1341,7 +1342,10 @@ function traduzirErroAuth(err){
   if(m.includes('not confirmed')) return 'Confirma primeiro o teu email (verifica a caixa de entrada) e depois entra.';
   if(m.includes('password') && m.includes('characters')) return 'A palavra-passe tem de ter pelo menos 6 caracteres.';
   if(m.includes('rate limit') || m.includes('too many')) return 'Demasiadas tentativas. Espera um pouco e tenta de novo.';
-  if(m.includes('relation') || m.includes('schema cache') || m.includes('gyms')) return 'Base de dados por configurar: corre o ficheiro supabase-setup.sql no Supabase.';
+  if(m.includes('relation') || m.includes('schema cache') || m.includes('gyms') || m.includes('permission denied')){
+    // Mostra o erro verdadeiro para ser fácil perceber a causa (tabelas em falta, permissões, regras...)
+    return 'Erro na base de dados (' + ((err && err.code) ? err.code + ': ' : '') + ((err && err.message) || '') + '). Confirma que correste o supabase-setup_v4.sql no Supabase.';
+  }
   if(m.includes('failed to fetch') || m.includes('network')) return 'Sem ligação à internet. Tenta de novo.';
   return 'Ocorreu um erro. Tenta novamente.';
 }
