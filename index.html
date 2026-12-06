@@ -960,6 +960,10 @@
       <input class="form-input" id="socioContacto" placeholder="Ex: 912345678">
     </div>
     <div class="form-row">
+      <label class="form-label">Email (opcional)</label>
+      <input class="form-input" type="email" id="socioEmail" placeholder="Ex: marta@email.com" autocomplete="off">
+    </div>
+    <div class="form-row">
       <label class="form-label">Plano</label>
       <select class="form-select" id="socioPlano">
         <option>Plano Mensal</option>
@@ -1160,6 +1164,26 @@
       <button class="btn-block" onclick="resolverConflito('recarregar')">Carregar a versão da nuvem (perde as alterações deste aparelho)</button>
       <button class="btn-icon-small" style="padding:12px;" onclick="resolverConflito('manter')">Guardar as minhas alterações por cima</button>
       <button class="btn-icon-small" style="padding:12px;" onclick="exportBackup()">Fazer backup deste aparelho primeiro</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalQrSocio">
+  <div class="modal-box" style="text-align:center;">
+    <div class="modal-head">
+      <div class="modal-title" id="qrSocioNome">Link do sócio</div>
+    </div>
+    <div style="font-size:13px; color:var(--muted); margin-bottom:14px;">O sócio lê este QR com a câmara do telemóvel e abre a sua página de evolução.</div>
+    <div id="qrSocioImg" style="width:240px; max-width:100%; margin:0 auto 12px; border-radius:12px; overflow:hidden; background:#fff;"></div>
+    <div id="qrSocioLink" style="font-size:11px; color:var(--muted); word-break:break-all; margin-bottom:16px;"></div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+      <button class="btn-icon-small" id="qrBtnWhats" onclick="enviarQrWhatsApp()">WhatsApp</button>
+      <button class="btn-icon-small" id="qrBtnEmail" onclick="enviarQrEmail()">Email</button>
+      <button class="btn-icon-small" onclick="copiarLinkQr(this)">Copiar link</button>
+      <button class="btn-icon-small" onclick="descarregarQrSocio()">Descarregar QR</button>
+    </div>
+    <div class="modal-actions" style="margin-top:16px;">
+      <button class="btn-block" onclick="closeModal('modalQrSocio')">Fechar</button>
     </div>
   </div>
 </div>
@@ -1433,7 +1457,7 @@ function slugify(nome){
     .replace(/^-+|-+$/g, '');
 }
 function gerarSlugUnico(nome, socios, idAtual){
-  const base = slugify(nome) || 'socio';
+  const base = (slugify(nome) || 'socio').slice(0, 30).replace(/-+$/, '') || 'socio';
   let slug = base + '-' + Math.random().toString(36).slice(2,6);
   const existe = s => s.slug === slug && s.id !== idAtual;
   while(socios.some(existe)){
@@ -2060,6 +2084,7 @@ function renderSocios(){
       <td>
         <button class="btn-icon-small" onclick="openSocioModal('${s.id}')">Editar</button>
         <button class="btn-icon-small" onclick="copiarLinkSocio('${s.id}', this)">Link</button>
+        <button class="btn-icon-small" onclick="abrirQrSocio('${s.id}')">QR</button>
         <button class="btn-danger" onclick="deleteSocio('${s.id}')">Remover</button>
       </td>
     </tr>
@@ -2082,6 +2107,290 @@ function copiarLinkSocio(id, btn){
     btn.textContent = 'Copiado!';
     setTimeout(()=> btn.textContent = original, 1500);
   }
+}
+/* ============================================
+   GERADOR DE QR CODE (sem bibliotecas externas)
+   Modo byte (UTF-8), correção de erros M, versões 1 a 10 (até 174 bytes).
+   Baseado no algoritmo da norma ISO/IEC 18004.
+   ============================================ */
+const QR_ECC_POR_BLOCO_M = [0,10,16,26,18,24,16,18,22,22,26];
+const QR_NUM_BLOCOS_M    = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5];
+
+function qrModulosBrutos(v){
+  let r = (16 * v + 128) * v + 64;
+  if(v >= 2){
+    const n = Math.floor(v / 7) + 2;
+    r -= (25 * n - 10) * n - 55;
+    if(v >= 7) r -= 36;
+  }
+  return r;
+}
+function qrCapacidadeDados(v){
+  return Math.floor(qrModulosBrutos(v) / 8) - QR_ECC_POR_BLOCO_M[v] * QR_NUM_BLOCOS_M[v];
+}
+function qrGfMul(x, y){
+  let z = 0;
+  for(let i = 7; i >= 0; i--){
+    z = (z << 1) ^ ((z >>> 7) * 0x11D);
+    z ^= ((y >>> i) & 1) * x;
+  }
+  return z & 0xFF;
+}
+function qrDivisor(grau){
+  const r = new Array(grau).fill(0);
+  r[grau - 1] = 1;
+  let raiz = 1;
+  for(let i = 0; i < grau; i++){
+    for(let j = 0; j < r.length; j++){
+      r[j] = qrGfMul(r[j], raiz);
+      if(j + 1 < r.length) r[j] ^= r[j + 1];
+    }
+    raiz = qrGfMul(raiz, 0x02);
+  }
+  return r;
+}
+function qrResto(dados, divisor){
+  const r = divisor.map(() => 0);
+  for(const b of dados){
+    const f = b ^ r.shift();
+    r.push(0);
+    divisor.forEach((c, i) => { r[i] ^= qrGfMul(c, f); });
+  }
+  return r;
+}
+function qrUtf8(texto){
+  return Array.from(new TextEncoder().encode(texto));
+}
+function qrPosicoesAlinhamento(v){
+  if(v === 1) return [];
+  const n = Math.floor(v / 7) + 2;
+  const passo = Math.ceil((v * 4 + 4) / (n * 2 - 2)) * 2;
+  const r = [6];
+  for(let pos = v * 4 + 10; r.length < n; pos -= passo) r.splice(1, 0, pos);
+  return r;
+}
+function qrBit(x, i){ return ((x >>> i) & 1) !== 0; }
+
+function gerarQR(texto){
+  const bytes = qrUtf8(texto);
+  let v = 1;
+  while(v <= 10 && qrCapacidadeDados(v) < bytes.length + (v < 10 ? 2 : 3)) v++;
+  if(v > 10) throw new Error('Texto demasiado longo para o QR');
+
+  // 1) bits de dados: modo byte + comprimento + dados + terminador + enchimento
+  const bits = [];
+  const push = (val, n) => { for(let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+  push(0x4, 4);
+  push(bytes.length, v < 10 ? 8 : 16);
+  bytes.forEach(b => push(b, 8));
+  const capBits = qrCapacidadeDados(v) * 8;
+  push(0, Math.min(4, capBits - bits.length));
+  push(0, (8 - bits.length % 8) % 8);
+  for(let pad = 0xEC; bits.length < capBits; pad ^= 0xEC ^ 0x11) push(pad, 8);
+  const dados = [];
+  for(let i = 0; i < bits.length; i += 8){
+    let b = 0; for(let j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+    dados.push(b);
+  }
+
+  // 2) blocos + correção de erros + intercalação
+  const nBlocos = QR_NUM_BLOCOS_M[v], eccLen = QR_ECC_POR_BLOCO_M[v];
+  const brutos = Math.floor(qrModulosBrutos(v) / 8);
+  const nCurtos = nBlocos - brutos % nBlocos;
+  const lenCurto = Math.floor(brutos / nBlocos);
+  const divisor = qrDivisor(eccLen);
+  const blocos = [];
+  for(let i = 0, k = 0; i < nBlocos; i++){
+    const d = dados.slice(k, k + lenCurto - eccLen + (i < nCurtos ? 0 : 1));
+    k += d.length;
+    const ecc = qrResto(d, divisor);
+    if(i < nCurtos) d.push(0);
+    blocos.push(d.concat(ecc));
+  }
+  const final = [];
+  for(let i = 0; i < blocos[0].length; i++){
+    blocos.forEach((b, j) => { if(i !== lenCurto - eccLen || j >= nCurtos) final.push(b[i]); });
+  }
+
+  // 3) matriz
+  const tam = v * 4 + 17;
+  const mod = Array.from({ length: tam }, () => new Array(tam).fill(false));
+  const fn  = Array.from({ length: tam }, () => new Array(tam).fill(false));
+  const setF = (x, y, escuro) => { mod[y][x] = escuro; fn[y][x] = true; };
+
+  for(let i = 0; i < tam; i++){ setF(6, i, i % 2 === 0); setF(i, 6, i % 2 === 0); }
+  const finder = (cx, cy) => {
+    for(let dy = -4; dy <= 4; dy++) for(let dx = -4; dx <= 4; dx++){
+      const d = Math.max(Math.abs(dx), Math.abs(dy)), x = cx + dx, y = cy + dy;
+      if(x >= 0 && x < tam && y >= 0 && y < tam) setF(x, y, d !== 2 && d !== 4);
+    }
+  };
+  finder(3, 3); finder(tam - 4, 3); finder(3, tam - 4);
+  const ap = qrPosicoesAlinhamento(v), na = ap.length;
+  for(let i = 0; i < na; i++) for(let j = 0; j < na; j++){
+    if((i === 0 && j === 0) || (i === 0 && j === na - 1) || (i === na - 1 && j === 0)) continue;
+    for(let dy = -2; dy <= 2; dy++) for(let dx = -2; dx <= 2; dx++)
+      setF(ap[i] + dx, ap[j] + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+  }
+  const desenharFormato = (mask) => {
+    const d = (0 << 3) | mask;           // correção M = 00
+    let r = d;
+    for(let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+    const b = ((d << 10) | r) ^ 0x5412;
+    for(let i = 0; i <= 5; i++) setF(8, i, qrBit(b, i));
+    setF(8, 7, qrBit(b, 6)); setF(8, 8, qrBit(b, 7)); setF(7, 8, qrBit(b, 8));
+    for(let i = 9; i < 15; i++) setF(14 - i, 8, qrBit(b, i));
+    for(let i = 0; i < 8; i++) setF(tam - 1 - i, 8, qrBit(b, i));
+    for(let i = 8; i < 15; i++) setF(8, tam - 15 + i, qrBit(b, i));
+    setF(8, tam - 8, true);
+  };
+  desenharFormato(0);
+  if(v >= 7){
+    let r = v;
+    for(let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1F25);
+    const b = (v << 12) | r;
+    for(let i = 0; i < 18; i++){
+      const c = qrBit(b, i), a = tam - 11 + i % 3, e = Math.floor(i / 3);
+      setF(a, e, c); setF(e, a, c);
+    }
+  }
+  // dados em zigue-zague
+  for(let i = 0, direita = tam - 1; direita >= 1; direita -= 2){
+    if(direita === 6) direita = 5;
+    for(let vert = 0; vert < tam; vert++) for(let j = 0; j < 2; j++){
+      const x = direita - j, sobe = ((direita + 1) & 2) === 0, y = sobe ? tam - 1 - vert : vert;
+      if(!fn[y][x] && i < final.length * 8){ mod[y][x] = qrBit(final[i >>> 3], 7 - (i & 7)); i++; }
+    }
+  }
+  // máscara: escolhe a de menor penalização
+  const aplicarMascara = (m) => {
+    for(let y = 0; y < tam; y++) for(let x = 0; x < tam; x++){
+      let inv;
+      switch(m){
+        case 0: inv = (x + y) % 2 === 0; break;
+        case 1: inv = y % 2 === 0; break;
+        case 2: inv = x % 3 === 0; break;
+        case 3: inv = (x + y) % 3 === 0; break;
+        case 4: inv = (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0; break;
+        case 5: inv = x * y % 2 + x * y % 3 === 0; break;
+        case 6: inv = (x * y % 2 + x * y % 3) % 2 === 0; break;
+        default: inv = ((x + y) % 2 + x * y % 3) % 2 === 0;
+      }
+      if(!fn[y][x] && inv) mod[y][x] = !mod[y][x];
+    }
+  };
+  const penalizacao = () => {
+    let p = 0;
+    const linhas = [];
+    for(let i = 0; i < tam; i++){ linhas.push(mod[i]); linhas.push(mod.map(r => r[i])); }
+    const padrao = [true,false,true,true,true,false,true,false,false,false,false];
+    linhas.forEach(l => {
+      let run = 1;
+      for(let i = 1; i <= tam; i++){
+        if(i < tam && l[i] === l[i - 1]) run++;
+        else { if(run >= 5) p += 3 + (run - 5); run = 1; }
+      }
+      for(let i = 0; i + 11 <= tam; i++){
+        let a = true, b = true;
+        for(let k = 0; k < 11; k++){ if(l[i + k] !== padrao[k]) a = false; if(l[i + k] !== padrao[10 - k]) b = false; }
+        if(a) p += 40; if(b) p += 40;
+      }
+    });
+    for(let y = 0; y < tam - 1; y++) for(let x = 0; x < tam - 1; x++){
+      if(mod[y][x] === mod[y][x+1] && mod[y][x] === mod[y+1][x] && mod[y][x] === mod[y+1][x+1]) p += 3;
+    }
+    let escuros = 0; mod.forEach(r => r.forEach(c => { if(c) escuros++; }));
+    p += (Math.ceil(Math.abs(escuros * 20 - tam * tam * 10) / (tam * tam)) - 1) * 10;
+    return p;
+  };
+  let melhor = 0, min = Infinity;
+  for(let m = 0; m < 8; m++){
+    aplicarMascara(m); desenharFormato(m);
+    const p = penalizacao();
+    if(p < min){ min = p; melhor = m; }
+    aplicarMascara(m);
+  }
+  aplicarMascara(melhor); desenharFormato(melhor);
+  return { tam, modulos: mod, versao: v };
+}
+
+/* --- QR do link do sócio --- */
+function qrSvg(texto, px){
+  const q = gerarQR(texto), margem = 4, t = q.tam + margem * 2;
+  let d = '';
+  for(let y = 0; y < q.tam; y++) for(let x = 0; x < q.tam; x++){
+    if(q.modulos[y][x]) d += `M${x + margem} ${y + margem}h1v1h-1z`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${t} ${t}" width="${px}" height="${px}" shape-rendering="crispEdges" style="display:block; width:100%; height:auto;"><rect width="${t}" height="${t}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+let QR_SOCIO_ID = null;
+function socioDoQr(){ return DATA.socios.find(x => x.id === QR_SOCIO_ID); }
+function numeroWhatsApp(c){
+  let n = (c || '').replace(/\D/g, '').replace(/^00/, '');
+  if(n.length === 9) n = '351' + n;   // número português sem indicativo
+  return n;
+}
+function textoLinkSocio(s){
+  const primeiro = (s.nome || '').split(' ')[0];
+  return `Olá ${primeiro}! Este é o teu link pessoal para acompanhares a tua evolução no ${DATA.config.nome || 'ginásio'}: ${linkEvolucaoSocio(s)}`;
+}
+function abrirQrSocio(id){
+  const s = DATA.socios.find(x => x.id === id);
+  if(!s) return;
+  if(!GYM_ID){ showToast('Liga a app ao Supabase para gerar o link'); return; }
+  QR_SOCIO_ID = id;
+  const link = linkEvolucaoSocio(s);
+  document.getElementById('qrSocioNome').textContent = s.nome;
+  document.getElementById('qrSocioLink').textContent = link;
+  try{
+    document.getElementById('qrSocioImg').innerHTML = qrSvg(link, 240);
+  }catch(e){
+    console.error(e);
+    document.getElementById('qrSocioImg').innerHTML = '<div style="padding:24px; color:#333; font-size:13px;">Link demasiado longo para o QR. Usa "Copiar link".</div>';
+  }
+  document.getElementById('qrBtnWhats').style.display = numeroWhatsApp(s.contacto).length >= 9 ? '' : 'none';
+  document.getElementById('qrBtnEmail').style.display = s.email ? '' : 'none';
+  openModal('modalQrSocio');
+}
+function enviarQrWhatsApp(){
+  const s = socioDoQr(); if(!s) return;
+  window.open('https://wa.me/' + numeroWhatsApp(s.contacto) + '?text=' + encodeURIComponent(textoLinkSocio(s)), '_blank');
+}
+function enviarQrEmail(){
+  const s = socioDoQr(); if(!s || !s.email) return;
+  const assunto = 'O teu acesso ao ' + (DATA.config.nome || 'ginásio');
+  window.location.href = 'mailto:' + encodeURIComponent(s.email) + '?subject=' + encodeURIComponent(assunto) + '&body=' + encodeURIComponent(textoLinkSocio(s));
+}
+function copiarLinkQr(btn){
+  const s = socioDoQr(); if(!s) return;
+  const link = linkEvolucaoSocio(s);
+  const feito = () => { const t = btn.textContent; btn.textContent = 'Copiado!'; setTimeout(() => { btn.textContent = t; }, 1500); };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(link).then(feito).catch(() => prompt('Copia este link:', link));
+  } else {
+    prompt('Copia este link:', link);
+  }
+}
+function descarregarQrSocio(){
+  const s = socioDoQr(); if(!s) return;
+  try{
+    const q = gerarQR(linkEvolucaoSocio(s)), esc = 12, margem = 4, t = (q.tam + margem * 2) * esc;
+    const c = document.createElement('canvas');
+    c.width = c.height = t;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, t, t);
+    g.fillStyle = '#000';
+    for(let y = 0; y < q.tam; y++) for(let x = 0; x < q.tam; x++){
+      if(q.modulos[y][x]) g.fillRect((x + margem) * esc, (y + margem) * esc, esc, esc);
+    }
+    c.toBlob(b => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(b);
+      a.download = 'qr-' + (s.slug || 'socio') + '.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+  }catch(e){ console.error(e); showToast('Não foi possível gerar o QR'); }
 }
 function previsualizarPortalSocio(id){
   const s = DATA.socios.find(x=>x.id===id);
@@ -2243,6 +2552,7 @@ function openSocioModal(id){
     const s = DATA.socios.find(x=>x.id===id);
     document.getElementById('socioNome').value = s.nome;
     document.getElementById('socioContacto').value = s.contacto || '';
+    document.getElementById('socioEmail').value = s.email || '';
     document.getElementById('socioPlano').value = s.plano;
     document.getElementById('socioCobrar').checked = s.cobrar !== false;
     document.getElementById('socioDiaVenc').value = s.diaVenc || '';
@@ -2256,6 +2566,7 @@ function openSocioModal(id){
   } else {
     document.getElementById('socioNome').value = '';
     document.getElementById('socioContacto').value = '';
+    document.getElementById('socioEmail').value = '';
     document.getElementById('socioPlano').value = 'Plano Mensal';
     document.getElementById('socioCobrar').checked = true;
     document.getElementById('socioDiaVenc').value = Math.min(28, new Date().getDate());
@@ -2269,9 +2580,11 @@ function saveSocio(){
   const nome = document.getElementById('socioNome').value.trim();
   if(!nome){ showToast('Indica o nome do sócio'); return; }
   const id = document.getElementById('socioId').value;
+  let idNovoSocio = null;
   const payload = {
     nome,
     contacto: document.getElementById('socioContacto').value.trim(),
+    email: document.getElementById('socioEmail').value.trim(),
     plano: document.getElementById('socioPlano').value,
     cobrar: document.getElementById('socioCobrar').checked,
     diaVenc: Math.min(28, Math.max(1, Number(document.getElementById('socioDiaVenc').value) || 1)),
@@ -2288,12 +2601,15 @@ function saveSocio(){
     const novoSocio = { id: novoId, slug, estado:'ativo', cobrarDesde: hojeISO().slice(0,7), ...payload };
     novoSocio.estado = calcularEstadoSocio(novoSocio);
     DATA.socios.push(novoSocio);
+    idNovoSocio = novoId;
   }
   processarMensalidades();
   saveData();
   closeModal('modalSocio');
   renderAll();
   showToast('Sócio guardado');
+  // Sócio novo: mostra logo o QR para ele ler (só se já houver ginásio na nuvem)
+  if(idNovoSocio && GYM_ID) setTimeout(() => abrirQrSocio(idNovoSocio), 250);
 }
 function deleteSocio(id){
   if(!confirm('Remover este sócio? Isto também apaga os pagamentos e o histórico de progresso associados.')) return;
