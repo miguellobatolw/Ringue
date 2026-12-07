@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Ringue — Gestão de Ginásio</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#151513">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ringue">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -564,6 +571,14 @@
     submit.textContent = 'Criar conta';
     forgot.style.display = 'none';
   }
+
+  /* barra com a conta (só no telemóvel, onde a barra lateral não aparece) */
+  .mobile-topbar{display:none;}
+  @media(max-width:900px){
+    .mobile-topbar{display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:18px; padding:8px 8px 8px 14px; border:1px solid var(--line); border-radius:12px; background:rgba(255,255,255,.03);}
+    .mobile-topbar-email{font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;}
+    .mobile-topbar button{flex-shrink:0; background:none; border:1px solid var(--line); color:var(--lime); font-weight:600; font-size:13px; padding:8px 14px; border-radius:8px; cursor:pointer;}
+  }
 </style>
 </head>
 <body>
@@ -692,6 +707,11 @@
   </div>
 
   <div class="main">
+
+    <div class="mobile-topbar">
+      <span class="mobile-topbar-email" id="mobileUserEmail">—</span>
+      <button onclick="handleLogout()">Sair</button>
+    </div>
 
     <!-- ===== TAB: DASHBOARD ===== -->
     <div class="tab-page active" id="tab-dashboard">
@@ -930,6 +950,16 @@
           <div style="font-size:12px; color:var(--muted); margin-top:6px; line-height:1.5;">Cria a cobrança de cada sócio (planos Mensal, Trimestral e Anual) e passa-a a "Em atraso" depois do vencimento. O preço padrão é multiplicado pelos meses do plano, a não ser que definas um valor na ficha do sócio.</div>
         </div>
         <button class="btn-block" onclick="saveGinasioConfig()">Guardar definições</button>
+      </div>
+
+      <div class="section-title">Conta</div>
+      <div class="card" style="max-width:480px;">
+        <div style="font-size:13px; color:var(--muted); word-break:break-all; margin-bottom:14px;" id="contaEmail">—</div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn-ghost" id="btnInstalarApp" style="display:none;" onclick="instalarApp()">Instalar app</button>
+          <button class="btn-ghost" onclick="handleLogout()">Terminar sessão</button>
+        </div>
+        <div style="font-size:12px; color:var(--muted); margin-top:12px; line-height:1.5;">No iPhone: toca em Partilhar e depois em "Adicionar ao ecrã principal".</div>
       </div>
 
       <div class="section-title">Dados</div>
@@ -1425,6 +1455,31 @@ async function iniciarSessao(user){
   showView('manager', document.querySelector('.proto-switch button:nth-child(2)'));
   if(DADOS_NOVOS) oferecerMigracaoLocal();
 }
+/* --- App instalável (PWA) --- */
+let _pedidoInstalar = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  _pedidoInstalar = e;
+  const b = document.getElementById('btnInstalarApp');
+  if(b) b.style.display = '';
+});
+window.addEventListener('appinstalled', () => {
+  _pedidoInstalar = null;
+  const b = document.getElementById('btnInstalarApp');
+  if(b) b.style.display = 'none';
+  showToast('App instalada');
+});
+async function instalarApp(){
+  if(!_pedidoInstalar) return;
+  _pedidoInstalar.prompt();
+  await _pedidoInstalar.userChoice;
+  _pedidoInstalar = null;
+  document.getElementById('btnInstalarApp').style.display = 'none';
+}
+if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')){
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(e => console.error('Service worker', e)); });
+}
+
 async function handleLogout(){
   if(!confirm('Terminar sessão?')) return;
   try{ if(_pending) await flushSave(); }catch(e){}
@@ -1439,6 +1494,8 @@ async function handleLogout(){
 function atualizarUserBadge(){
   const badge = document.getElementById('userBadge');
   const emailEl = document.getElementById('userBadgeEmail');
+  document.getElementById('mobileUserEmail').textContent = CURRENT_USER || '—';
+  document.getElementById('contaEmail').textContent = CURRENT_USER || '—';
   if(CURRENT_USER){
     badge.style.display = 'flex';
     emailEl.textContent = CURRENT_USER;
