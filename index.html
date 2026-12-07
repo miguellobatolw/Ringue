@@ -579,6 +579,17 @@
     .mobile-topbar-email{font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;}
     .mobile-topbar button{flex-shrink:0; background:none; border:1px solid var(--line); color:var(--lime); font-weight:600; font-size:13px; padding:8px 14px; border-radius:8px; cursor:pointer;}
   }
+
+  /* marca do ginásio (logo + nome) */
+  .brand-mark.com-logo, .client-gym-mark.com-logo, .login-mark.com-logo{background:#fff; padding:3px; overflow:hidden;}
+  .brand-mark img, .client-gym-mark img, .login-mark img{width:100%; height:100%; object-fit:contain; display:block; border-radius:inherit;}
+  .client-gym-mark.com-logo{width:72px; height:72px; padding:6px; border-radius:16px;}
+  .brand-name, .mobile-brand-nome{max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .mobile-brand{display:flex; align-items:center; gap:10px; min-width:0;}
+  .mobile-brand-nome{font-family:'Bebas Neue'; font-size:19px; letter-spacing:0.03em; line-height:1.05;}
+  .mobile-brand-sub{font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.1em;}
+  .powered-by{text-align:center; font-size:11px; color:var(--muted); letter-spacing:0.1em; text-transform:uppercase; margin:28px 0 8px;}
+  .powered-by strong{color:var(--lime); font-weight:700;}
 </style>
 </head>
 <body>
@@ -595,9 +606,9 @@
 <div id="login" class="view active">
   <div class="login-wrap">
     <div class="login-header">
-      <div class="login-mark">R</div>
-      <div class="login-title">RINGUE</div>
-      <div class="login-sub">Entra para gerir o teu ginásio</div>
+      <div class="login-mark" id="loginMark">R</div>
+      <div class="login-title" id="loginTitle">RINGUE</div>
+      <div class="login-sub" id="loginSub">Entra para gerir o teu ginásio</div>
     </div>
 
     <div class="login-card">
@@ -673,10 +684,10 @@
   </div>
   <div class="sidebar">
     <div class="brand">
-      <div class="brand-mark">R</div>
-      <div>
-        <div class="brand-name">RINGUE</div>
-        <div class="brand-sub" id="cfgNomeLabel">Ginásio Central</div>
+      <div class="brand-mark" id="brandMark">R</div>
+      <div style="min-width:0;">
+        <div class="brand-name" id="brandNome">RINGUE</div>
+        <div class="brand-sub" id="brandSub">Gestão de ginásio</div>
       </div>
     </div>
 
@@ -709,7 +720,13 @@
   <div class="main">
 
     <div class="mobile-topbar">
-      <span class="mobile-topbar-email" id="mobileUserEmail">—</span>
+      <div class="mobile-brand">
+        <div class="brand-mark" id="mobileBrandMark" style="width:34px; height:34px; font-size:19px; flex-shrink:0;">R</div>
+        <div style="min-width:0;">
+          <div class="mobile-brand-nome" id="mobileBrandNome">Ringue</div>
+          <div class="mobile-brand-sub" id="mobileBrandSub">Gestão de ginásio</div>
+        </div>
+      </div>
       <button onclick="handleLogout()">Sair</button>
     </div>
 
@@ -927,6 +944,18 @@
         </div>
       </div>
       <div class="card" style="max-width:480px;">
+        <div class="form-row">
+          <label class="form-label">Logo do ginásio</label>
+          <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+            <div class="brand-mark" id="cfgLogoPreview" style="width:64px; height:64px; font-size:34px; border-radius:14px; flex-shrink:0;">R</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn-ghost" type="button" onclick="document.getElementById('cfgLogoFile').click()">Escolher imagem</button>
+              <button class="btn-ghost" type="button" onclick="removerLogo()">Remover</button>
+            </div>
+            <input type="file" id="cfgLogoFile" accept="image/*" style="display:none;" onchange="escolherLogo(event)">
+          </div>
+          <div style="font-size:12px; color:var(--muted); margin-top:8px; line-height:1.5;">De preferência uma imagem quadrada. Os teus sócios veem o nome e o logo do teu ginásio, com a indicação "Powered by Ringue".</div>
+        </div>
         <div class="form-row">
           <label class="form-label">Nome do ginásio</label>
           <input class="form-input" id="cfgNome" placeholder="Ginásio Central">
@@ -1236,7 +1265,7 @@
 
     <div id="clientContent" style="display:none;">
       <div class="client-header">
-        <div class="client-gym-mark">R</div>
+        <div class="client-gym-mark" id="clientMark">R</div>
         <div class="client-greeting" id="clientGreeting">Olá</div>
         <div class="client-sub" id="clientSub">A tua evolução</div>
       </div>
@@ -1287,6 +1316,7 @@
         <div id="clientHistorico"></div>
         <div class="empty-state" id="clientHistoricoEmpty" style="display:none;">Ainda não há registos. Regista o teu primeiro peso acima.</div>
       </div>
+      <div class="powered-by">Powered by <strong>Ringue</strong></div>
     </div>
   </div>
 </div>
@@ -1297,9 +1327,12 @@
 <div id="pt" class="view">
   <div style="max-width:760px; margin:0 auto; padding:24px 16px 48px;">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; gap:12px;">
-      <div>
-        <div class="page-title" id="ptNome">—</div>
-        <div class="page-date" id="ptGinasio">—</div>
+      <div style="display:flex; align-items:center; gap:12px; min-width:0;">
+        <div class="brand-mark" id="ptMark" style="width:46px; height:46px; font-size:24px; border-radius:10px; flex-shrink:0;">R</div>
+        <div style="min-width:0;">
+          <div class="page-title" id="ptNome">—</div>
+          <div class="page-date" id="ptGinasio">—</div>
+        </div>
       </div>
       <div style="display:flex; gap:8px;">
         <button class="btn-icon-small" onclick="atualizarPT(this)">Atualizar</button>
@@ -1321,6 +1354,7 @@
       <div id="ptSocios"></div>
       <div class="empty-state" id="ptSociosEmpty" style="display:none;">Ainda não há sócios inscritos nas tuas aulas.</div>
     </div>
+    <div class="powered-by">Powered by <strong>Ringue</strong></div>
   </div>
 </div>
 
@@ -1486,6 +1520,7 @@ async function handleLogout(){
   try{ await sb.auth.signOut(); }catch(e){ console.error(e); }
   CURRENT_USER = null; USER_ID = null; GYM_ID = null; PT_PINS = []; VERSAO_NUVEM = null; _conflito = false;
   DATA = defaultData();
+  aplicarMarcaGerente();
   document.getElementById('loginEmail').value = '';
   document.getElementById('loginPassword').value = '';
   atualizarUserBadge();
@@ -1494,7 +1529,6 @@ async function handleLogout(){
 function atualizarUserBadge(){
   const badge = document.getElementById('userBadge');
   const emailEl = document.getElementById('userBadgeEmail');
-  document.getElementById('mobileUserEmail').textContent = CURRENT_USER || '—';
   document.getElementById('contaEmail').textContent = CURRENT_USER || '—';
   if(CURRENT_USER){
     badge.style.display = 'flex';
@@ -1773,14 +1807,15 @@ async function initPortalCliente(){
 
   if(sb && gymId && slug){
     try{
-      const { data, error } = await sb.rpc('portal_get', { p_gym: gymId, p_slug: slug });
+      const [res, marca] = await Promise.all([ sb.rpc('portal_get', { p_gym: gymId, p_slug: slug }), buscarMarca(gymId) ]);
+      const { data, error } = res;
       if(error){ console.error(error); }
       else if(data){
         CLIENT_CONTEXT = {
           gymId, slug,
           socio: { id: data.socio.id, nome: data.socio.nome, slug: data.socio.slug },
           dadosGinasio: {
-            config: { nome: data.ginasio },
+            config: { nome: (marca && marca.nome) || data.ginasio, logo: marca ? marca.logo : null },
             planosTreino: data.plano || [],
             registosProgresso: (data.registos || []).map(r => Object.assign({}, r, {
               valor: (r.valor === null || r.valor === undefined) ? null : Number(r.valor)
@@ -1805,6 +1840,8 @@ function renderPortalCliente(){
   const { dadosGinasio, socio } = CLIENT_CONTEXT;
   document.getElementById('clientGreeting').textContent = 'Olá, ' + primeiroNome(socio.nome);
   document.getElementById('clientSub').textContent = (dadosGinasio.config.nome || 'O teu ginásio') + ' · A tua evolução';
+  pintarMarca(document.getElementById('clientMark'), dadosGinasio.config.logo, dadosGinasio.config.nome);
+  document.title = (dadosGinasio.config.nome || 'O teu ginásio') + ' · Ringue';
 
   const planoSocio = (dadosGinasio.planosTreino || [])
     .filter(e=>e.socioId===socio.id)
@@ -3441,8 +3478,6 @@ function renderGinasioConfig(){
   document.getElementById('cfgContacto').value = DATA.config.contacto || '';
   document.getElementById('cfgPreco').value = DATA.config.preco || '';
   document.getElementById('cfgMensalidadesAuto').checked = !!DATA.config.mensalidadesAuto;
-  const label = document.getElementById('cfgNomeLabel');
-  if(label) label.textContent = DATA.config.nome || 'Ginásio';
 }
 function saveGinasioConfig(){
   const caixa = document.getElementById('cfgMensalidadesAuto');
@@ -3639,6 +3674,7 @@ function renderPT(){
   const d = PT_CONTEXT.dados;
   document.getElementById('ptNome').textContent = d.instrutor.nome;
   document.getElementById('ptGinasio').textContent = d.ginasio;
+  pintarMarca(document.getElementById('ptMark'), PT_MARCA ? PT_MARCA.logo : null, d.ginasio);
 
   const socios = d.socios || [];
   const planos = d.planos || [];
@@ -3735,7 +3771,104 @@ function copiarLinkPT(id, btn){
   }
 }
 
+/* ============================================
+   MARCA DO GINÁSIO — nome + logo (white-label)
+   ============================================
+   O gerente escolhe o nome e o logo; os sócios e os PT veem a marca do
+   ginásio com a indicação "Powered by Ringue". O logo é reduzido no
+   telemóvel (256 px) e guardado dentro das definições do ginásio.
+*/
+const NOME_PADRAO_GINASIO = 'O meu ginásio';
+function logoSeguro(l){
+  return typeof l === 'string' && l.length < 250000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(l);
+}
+function nomeMarca(cfg){
+  const n = cfg && typeof cfg.nome === 'string' ? cfg.nome.trim() : '';
+  return n && n !== NOME_PADRAO_GINASIO ? n : '';
+}
+function pintarMarca(el, logo, nome){
+  if(!el) return;
+  el.textContent = '';
+  if(logoSeguro(logo)){
+    const img = document.createElement('img');
+    img.src = logo;
+    img.alt = nome || '';
+    el.appendChild(img);
+    el.classList.add('com-logo');
+  } else {
+    el.classList.remove('com-logo');
+    el.textContent = ((nome || 'R').trim().charAt(0) || 'R').toUpperCase();
+  }
+}
+function aplicarMarcaGerente(){
+  const nome = nomeMarca(DATA.config), logo = DATA.config.logo;
+  document.getElementById('brandNome').textContent = nome || 'RINGUE';
+  document.getElementById('brandSub').textContent = nome ? 'Powered by Ringue' : 'Gestão de ginásio';
+  pintarMarca(document.getElementById('brandMark'), logo, nome || 'R');
+  document.getElementById('mobileBrandNome').textContent = nome || 'Ringue';
+  document.getElementById('mobileBrandSub').textContent = nome ? 'Powered by Ringue' : 'Gestão de ginásio';
+  pintarMarca(document.getElementById('mobileBrandMark'), logo, nome || 'R');
+  pintarMarca(document.getElementById('cfgLogoPreview'), logo, nome || 'R');
+  document.title = nome ? nome + ' · Ringue' : 'Ringue — Gestão de Ginásio';
+}
+function escolherLogo(ev){
+  const f = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if(!f) return;
+  if(!/^image\//.test(f.type)){ showToast('Escolhe uma imagem'); return; }
+  const url = URL.createObjectURL(f);
+  const img = new Image();
+  img.onload = () => {
+    URL.revokeObjectURL(url);
+    let lado = 256, out = '';
+    for(let tent = 0; tent < 3; tent++){
+      const k = Math.min(1, lado / Math.max(img.width, img.height));
+      const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      out = c.toDataURL('image/webp', 0.88);
+      if(!out.startsWith('data:image/webp')) out = c.toDataURL('image/png');
+      if(out.length < 120000) break;
+      lado = Math.round(lado * 0.7);          // ainda grande: reduz e tenta de novo
+    }
+    if(!logoSeguro(out)){ showToast('Não foi possível usar esta imagem'); return; }
+    DATA.config.logo = out;
+    saveData();
+    aplicarMarcaGerente();
+    showToast('Logo atualizado');
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); showToast('Não foi possível ler esta imagem'); };
+  img.src = url;
+}
+function removerLogo(){
+  if(!DATA.config.logo){ showToast('Ainda não há logo'); return; }
+  delete DATA.config.logo;
+  saveData();
+  aplicarMarcaGerente();
+  showToast('Logo removido');
+}
+// Marca pública do ginásio (nome + logo) para o portal do sócio e o login do PT
+async function buscarMarca(gymId){
+  if(!sb || !gymId) return null;
+  try{
+    const { data, error } = await sb.rpc('portal_marca', { p_gym: gymId });
+    if(error){ console.error(error); return null; }
+    return data || null;
+  }catch(e){ console.error(e); return null; }
+}
+let PT_MARCA = null;
+function aplicarMarcaLogin(m){
+  PT_MARCA = m;
+  if(!m || !m.nome) return;
+  pintarMarca(document.getElementById('loginMark'), m.logo, m.nome);
+  document.getElementById('loginTitle').textContent = m.nome.toUpperCase();
+  document.getElementById('loginSub').textContent = 'Powered by Ringue · Entra como PT';
+  document.title = m.nome + ' · Ringue';
+}
+
 function renderAll(){
+  aplicarMarcaGerente();
   renderDashboard();
   renderSocios();
   renderHorarios();
@@ -3756,6 +3889,7 @@ function renderAll(){
   if(params.has('pt') && params.has('g')){
     // Link do PT — abre no login, separador PT, a pedir o PIN
     PT_LINK = { gymId: params.get('g'), instrutorId: params.get('pt') };
+    buscarMarca(PT_LINK.gymId).then(aplicarMarcaLogin);
     showView('login', null);
     alternarPapel('pt');
     if(!sb) mostrarErroPT('A app ainda não está ligada ao Supabase.');
