@@ -895,6 +895,14 @@
         </div>
         <button class="btn-primary" onclick="openPagamentoModal()">+ Registar Pagamento</button>
       </div>
+      <div class="toolbar">
+        <select class="filter-select" id="pagamentosMes" onchange="renderPagamentos()" aria-label="Mês"></select>
+        <select class="filter-select" id="pagamentosFiltro" onchange="renderPagamentos()" aria-label="Estado">
+          <option value="">Todos os estados</option>
+          <option value="atraso">Só em atraso (todos os meses)</option>
+        </select>
+      </div>
+
       <div class="stats-row" id="pagamentosStats"></div>
       <div class="card" style="padding:0;">
         <table class="data-table">
@@ -903,7 +911,7 @@
           </thead>
           <tbody id="pagamentosTableBody"></tbody>
         </table>
-        <div class="empty-state" id="pagamentosEmpty" style="display:none;">Nenhum pagamento registado.</div>
+        <div class="empty-state" id="pagamentosEmpty" style="display:none;">Nenhum pagamento para mostrar.</div>
       </div>
     </div>
 
@@ -1187,6 +1195,18 @@
     <div class="modal-actions">
       <button class="btn-block" onclick="saveMensagem()">Enviar</button>
     </div>
+  </div>
+</div>
+
+<!-- ===== MODAL: FILA DE ENVIO ===== -->
+<div class="modal-overlay" id="modalFila">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title" id="filaTitulo">Fila de envio</div>
+      <button class="modal-close" onclick="closeModal('modalFila')">✕</button>
+    </div>
+    <div class="page-date" id="filaInfo" style="margin-bottom:12px;"></div>
+    <div id="filaLista" style="max-height:50vh; overflow-y:auto;"></div>
   </div>
 </div>
 
@@ -1575,8 +1595,7 @@ function defaultData(){
   };
 }
 function diasAtras(n){
-  const d = new Date(); d.setDate(d.getDate()-n);
-  return d.toISOString().slice(0,10);
+  return somarDiasISO(hojeISO(), -n);
 }
 
 let DATA = null;
@@ -1875,7 +1894,7 @@ function renderPortalCliente(){
     return d.getMonth()===agora.getMonth() && d.getFullYear()===agora.getFullYear();
   }).length;
 
-  const hoje = new Date().toISOString().slice(0,10);
+  const hoje = hojeISO();
   const feitoHoje = registos.some(r=>r.tipo==='checkin' && r.data===hoje);
   const btnCheckin = document.getElementById('btnCheckinHoje');
   if(btnCheckin){
@@ -2000,7 +2019,7 @@ async function carregarFotoRegisto(id, btn){
 async function registarCheckinHoje(){
   if(!CLIENT_CONTEXT){ showToast('Link inválido'); return; }
   const { dadosGinasio, socio, gymId, slug } = CLIENT_CONTEXT;
-  const hoje = new Date().toISOString().slice(0,10);
+  const hoje = hojeISO();
 
   const jaFeitoHoje = dadosGinasio.registosProgresso.some(r => r.socioId === socio.id && r.tipo === 'checkin' && r.data === hoje);
   if(jaFeitoHoje){ showToast('Já registaste o treino de hoje 💪'); return; }
@@ -2033,7 +2052,7 @@ async function logEntry(){
   const { dadosGinasio, socio, gymId, slug } = CLIENT_CONTEXT;
   const reg = {
     id: uid(), socioId: socio.id, tipo: 'peso', valor: peso,
-    data: dataInput.value || new Date().toISOString().slice(0,10),
+    data: dataInput.value || hojeISO(),
     nota: notaInput.value.trim()
   };
   const { error } = await sb.rpc('portal_add_registo', { p_gym: gymId, p_slug: slug, p_registo: reg });
@@ -2428,6 +2447,10 @@ function numeroWhatsApp(c){
   if(n.length === 9) n = '351' + n;   // número português sem indicativo
   return n;
 }
+// Único ponto de abertura do WhatsApp (acrescenta o indicativo 351 quando falta)
+function abrirWhatsApp(contacto, texto){
+  window.open('https://wa.me/' + numeroWhatsApp(contacto) + '?text=' + encodeURIComponent(texto), '_blank');
+}
 function textoLinkSocio(s){
   const primeiro = (s.nome || '').split(' ')[0];
   return `Olá ${primeiro}! Este é o teu link pessoal para acompanhares a tua evolução no ${DATA.config.nome || 'ginásio'}: ${linkEvolucaoSocio(s)}`;
@@ -2452,7 +2475,7 @@ function abrirQrSocio(id){
 }
 function enviarQrWhatsApp(){
   const s = socioDoQr(); if(!s) return;
-  window.open('https://wa.me/' + numeroWhatsApp(s.contacto) + '?text=' + encodeURIComponent(textoLinkSocio(s)), '_blank');
+  abrirWhatsApp(s.contacto, textoLinkSocio(s));
 }
 function enviarQrEmail(){
   const s = socioDoQr(); if(!s || !s.email) return;
@@ -2633,9 +2656,8 @@ function contactarAlerta(index){
   const s = DATA.socios.find(x=>x.id===a.socioId);
   if(!s){ showToast('Sócio não encontrado'); return; }
   const contacto = s.contacto || s.telefone || '';
-  const texto = encodeURIComponent(a.mensagem);
   if(contacto){
-    window.open(`https://wa.me/${contacto.replace(/\D/g,'')}?text=${texto}`, '_blank');
+    abrirWhatsApp(contacto, a.mensagem);
   } else {
     // Sem contacto guardado: abre o WhatsApp Web só com a mensagem pronta a copiar
     navigator.clipboard?.writeText(a.mensagem).catch(()=>{});
@@ -2669,7 +2691,7 @@ function openSocioModal(id){
     document.getElementById('socioCobrar').checked = true;
     document.getElementById('socioDiaVenc').value = Math.min(28, new Date().getDate());
     document.getElementById('socioValorCobranca').value = '';
-    document.getElementById('socioUltimaVisita').value = new Date().toISOString().slice(0,10);
+    document.getElementById('socioUltimaVisita').value = hojeISO();
     aulasWrap.style.display = 'none';
   }
   openModal('modalSocio');
@@ -2687,7 +2709,7 @@ function saveSocio(){
     cobrar: document.getElementById('socioCobrar').checked,
     diaVenc: Math.min(28, Math.max(1, Number(document.getElementById('socioDiaVenc').value) || 1)),
     valorCobranca: Number(document.getElementById('socioValorCobranca').value) || null,
-    ultimaVisita: document.getElementById('socioUltimaVisita').value || new Date().toISOString().slice(0,10)
+    ultimaVisita: document.getElementById('socioUltimaVisita').value || hojeISO()
   };
   if(id){
     const s = DATA.socios.find(x=>x.id===id);
@@ -3193,10 +3215,26 @@ function deleteClasse(id){
 function renderPagamentos(){
   const tbody = document.getElementById('pagamentosTableBody');
   const visiveis = DATA.pagamentos.filter(p => p.estado !== 'anulado');
-  const lista = [...visiveis].sort((a,b)=> b.data.localeCompare(a.data));
+  // Mês escolhido ('todos' ou AAAA-MM); por defeito, o mês atual
+  const selMes = document.getElementById('pagamentosMes');
+  const mesAtual = hojeISO().slice(0,7);
+  const meses = [...new Set([mesAtual, ...visiveis.map(p => p.data.slice(0,7))])].sort().reverse();
+  const mes = (selMes.value === 'todos' || meses.includes(selMes.value)) ? selMes.value : mesAtual;
+  const nomeMes = m => new Date(m + '-01T00:00:00').toLocaleDateString('pt-PT', { month:'long', year:'numeric' });
+  selMes.innerHTML = '<option value="todos">Todos os meses</option>' +
+    meses.map(m => `<option value="${m}">${nomeMes(m)}</option>`).join('');
+  selMes.value = mes;
+
+  const soAtraso = document.getElementById('pagamentosFiltro').value === 'atraso';
+  selMes.disabled = soAtraso;
+  const doMes = mes === 'todos' ? visiveis : visiveis.filter(p => p.data.slice(0,7) === mes);
+  const lista = (soAtraso ? visiveis.filter(p => p.estado === 'atraso') : [...doMes])
+    .sort((a,b)=> b.data.localeCompare(a.data));
+  document.getElementById('pagamentosSummary').textContent =
+    soAtraso ? 'Em atraso, todos os meses' : mes === 'todos' ? 'Todos os meses' : 'Resumo de ' + nomeMes(mes);
   document.getElementById('pagamentosEmpty').style.display = lista.length ? 'none':'block';
 
-  const soma = est => visiveis.filter(p=>p.estado===est).reduce((s,p)=>s+Number(p.valor||0),0);
+  const soma = (est, base = doMes) => base.filter(p=>p.estado===est).reduce((s,p)=>s+Number(p.valor||0),0);
   document.getElementById('pagamentosStats').innerHTML = `
     <div class="stat-card">
       <div class="stat-label">Total Pago</div>
@@ -3207,12 +3245,12 @@ function renderPagamentos(){
       <div class="stat-value">€${soma('pendente').toLocaleString('pt-PT')}</div>
     </div>
     <div class="stat-card">
-      <div class="stat-label">Total em Atraso</div>
-      <div class="stat-value red">€${soma('atraso').toLocaleString('pt-PT')}</div>
+      <div class="stat-label">Em Atraso (total)</div>
+      <div class="stat-value red">€${soma('atraso', visiveis).toLocaleString('pt-PT')}</div>
     </div>
     <div class="stat-card">
       <div class="stat-label">Nº de Registos</div>
-      <div class="stat-value">${visiveis.length}</div>
+      <div class="stat-value">${lista.length}</div>
     </div>
   `;
 
@@ -3240,7 +3278,7 @@ function openPagamentoModal(){
   const sel = document.getElementById('pagamentoSocio');
   sel.innerHTML = DATA.socios.map(s=>`<option value="${s.id}">${escapeHtml(s.nome)}</option>`).join('');
   document.getElementById('pagamentoValor').value = DATA.config.preco || 35;
-  document.getElementById('pagamentoData').value = new Date().toISOString().slice(0,10);
+  document.getElementById('pagamentoData').value = hojeISO();
   document.getElementById('pagamentoEstado').value = 'pago';
   openModal('modalPagamento');
 }
@@ -3250,7 +3288,7 @@ function savePagamento(){
   if(!socioId || !valor){ showToast('Indica sócio e valor'); return; }
   DATA.pagamentos.push({
     id: uid(), socioId, valor,
-    data: document.getElementById('pagamentoData').value || new Date().toISOString().slice(0,10),
+    data: document.getElementById('pagamentoData').value || hojeISO(),
     estado: document.getElementById('pagamentoEstado').value
   });
   saveData();
@@ -3369,6 +3407,43 @@ function openMensagemModal(){
   document.getElementById('mensagemTexto').value = '';
   openModal('modalMensagem');
 }
+function enviarMensagemSocio(canal, socio, texto){
+  if(canal === 'WhatsApp') abrirWhatsApp(socio.contacto, texto);
+  else window.location.href = 'sms:+' + numeroWhatsApp(socio.contacto) + '?&body=' + encodeURIComponent(texto);
+}
+// Um sócio: vai no "Para". Vários: vão em BCC, para não verem os emails uns dos outros.
+function enviarEmailSocios(socios, texto){
+  const emails = [...new Set(socios.map(s => (s.email || '').trim()).filter(Boolean))];
+  if(!emails.length){ showToast('Mensagem registada, mas não há emails guardados'); return; }
+  const lista = emails.map(encodeURIComponent).join(',');
+  const varios = socios.length > 1;
+  if(varios) navigator.clipboard?.writeText(emails.join(', ')).catch(()=>{});
+  const assunto = 'Mensagem do ' + (DATA.config.nome || 'ginásio');
+  window.location.href = 'mailto:' + (varios ? '?bcc=' + lista + '&' : lista + '?') +
+    'subject=' + encodeURIComponent(assunto) + '&body=' + encodeURIComponent(texto);
+  if(varios) showToast(emails.length + ' emails em BCC (lista também copiada)');
+}
+// WhatsApp e SMS para todos: um toque por sócio
+let FILA = null; // { canal, texto, socios }
+function abrirFilaEnvio(canal, socios, texto){
+  const comContacto = socios.filter(s => numeroWhatsApp(s.contacto));
+  FILA = { canal, texto, socios: comContacto };
+  const sem = socios.length - comContacto.length;
+  document.getElementById('filaTitulo').textContent = 'Enviar por ' + canal;
+  document.getElementById('filaInfo').textContent =
+    comContacto.length + ' com contacto' + (sem ? ', ' + sem + ' sem contacto' : '') + '. Toca em cada um para enviar.';
+  document.getElementById('filaLista').innerHTML = comContacto.map((s,i) => `
+    <div class="member-row">
+      <div class="member-info"><div class="member-name">${escapeHtml(s.nome)}</div></div>
+      <button class="btn-secondary" onclick="enviarDaFila(${i}, this)">Enviar</button>
+    </div>`).join('');
+  openModal('modalFila');
+}
+function enviarDaFila(i, btn){
+  enviarMensagemSocio(FILA.canal, FILA.socios[i], FILA.texto);
+  btn.textContent = 'Aberto ✓';
+}
+
 function saveMensagem(){
   const texto = document.getElementById('mensagemTexto').value.trim();
   if(!texto){ showToast('Escreve uma mensagem'); return; }
@@ -3382,21 +3457,19 @@ function saveMensagem(){
     destino: nomeDestino,
     canal,
     texto,
-    data: new Date().toISOString().slice(0,10)
+    data: hojeISO()
   });
   saveData();
   closeModal('modalMensagem');
   renderAll();
 
-  // Envio real só é possível via WhatsApp e para um sócio específico com contacto guardado.
-  if(canal==='WhatsApp' && socioAlvo && socioAlvo.contacto){
-    window.open(`https://wa.me/${socioAlvo.contacto.replace(/\D/g,'')}?text=${encodeURIComponent(texto)}`, '_blank');
-    showToast('Mensagem registada e WhatsApp aberto');
-  } else if(canal==='WhatsApp' && socioAlvo && !socioAlvo.contacto){
-    showToast('Mensagem registada — sem contacto guardado para abrir o WhatsApp');
-  } else {
-    showToast('Mensagem registada (envio por ' + canal + ' simulado)');
+  const alvos = socioAlvo ? [socioAlvo] : DATA.socios;
+  if(canal === 'Email') enviarEmailSocios(alvos, texto);
+  else if(socioAlvo){
+    if(numeroWhatsApp(socioAlvo.contacto)) enviarMensagemSocio(canal, socioAlvo, texto);
+    else showToast('Mensagem registada, mas o sócio não tem contacto');
   }
+  else abrirFilaEnvio(canal, alvos, texto);
 }
 
 /* ============================================
