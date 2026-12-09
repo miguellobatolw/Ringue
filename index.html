@@ -1253,6 +1253,55 @@
   </div>
 </div>
 
+<!-- ===== MODAL: NOVA PALAVRA-PASSE ===== -->
+<div class="modal-overlay" id="modalNovaPassword">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title">Nova palavra-passe</div>
+      <button class="modal-close" onclick="closeModal('modalNovaPassword')">✕</button>
+    </div>
+    <div class="form-row">
+      <label class="form-label" for="novaPassInput">Nova palavra-passe (mínimo 6 caracteres)</label>
+      <input class="form-input" id="novaPassInput" type="password" autocomplete="new-password" placeholder="••••••••"
+             onkeydown="if(event.key==='Enter'){ event.preventDefault(); document.getElementById('novaPassRepetir').focus(); }">
+    </div>
+    <div class="form-row" style="margin-bottom:0;">
+      <label class="form-label" for="novaPassRepetir">Repete a palavra-passe</label>
+      <input class="form-input" id="novaPassRepetir" type="password" autocomplete="new-password" placeholder="••••••••"
+             onkeydown="if(event.key==='Enter'){ event.preventDefault(); guardarNovaPassword(); }">
+      <label style="display:flex; align-items:center; gap:8px; margin-top:10px; font-size:13px; color:var(--muted);">
+        <input type="checkbox" onchange="document.getElementById('novaPassInput').type = document.getElementById('novaPassRepetir').type = this.checked ? 'text' : 'password'">
+        Mostrar palavra-passe
+      </label>
+      <div id="novaPassErro" style="color:var(--chalk-red); font-size:12px; margin-top:6px; min-height:16px;"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-block" id="novaPassBtn" onclick="guardarNovaPassword()">Guardar palavra-passe</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL: PIN DO INSTRUTOR ===== -->
+<div class="modal-overlay" id="modalPinPT">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title" id="pinPTTitulo">PIN do instrutor</div>
+      <button class="modal-close" onclick="closeModal('modalPinPT')">✕</button>
+    </div>
+    <div class="form-row" style="margin-bottom:0;">
+      <label class="form-label" for="pinPTInput">PIN (4 a 6 números)</label>
+      <input class="form-input" id="pinPTInput" type="password" inputmode="numeric" maxlength="6"
+             autocomplete="new-password" placeholder="••••"
+             oninput="this.value=this.value.replace(/[^0-9]/g,'')"
+             onkeydown="if(event.key==='Enter'){ event.preventDefault(); guardarPinPT(); }">
+      <div id="pinPTErro" style="color:var(--chalk-red); font-size:12px; margin-top:6px; min-height:16px;"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-block" id="pinPTBtn" onclick="guardarPinPT()">Guardar PIN</button>
+    </div>
+  </div>
+</div>
+
 <!-- ===== MODAL: FILA DE ENVIO ===== -->
 <div class="modal-overlay" id="modalFila">
   <div class="modal-box">
@@ -1611,28 +1660,57 @@ async function entrarSocioGoogle(){
   window.location.replace(window.location.pathname + link);
 }
 const VAPID_PUBLICA = 'BGO4m8AaWd5Wk7H0UqvD4Hd35MKB12VtEMxCVvlyMMTbuFU_D_RBA7g5Sp1PXpxC91t42iM23UrZ58xtmNiTv7w';
-// Pede licença e cria a subscrição push deste telemóvel (sócio e gestor usam a mesma)
+function chaveVapid(){
+  return Uint8Array.from(atob(VAPID_PUBLICA.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
+}
+function mesmaChave(sub){
+  try{
+    const k = sub.options && sub.options.applicationServerKey;
+    if(!k) return true; // não dá para comparar: assume que está certa
+    const a = new Uint8Array(k), b = chaveVapid();
+    return a.length === b.length && a.every((v, i) => v === b[i]);
+  }catch(e){ return true; }
+}
+// Devolve a subscrição push deste aparelho (cria-a se não existir). Nunca pede licença.
+async function obterSubscricaoPush(){
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if(sub && !mesmaChave(sub)){ await sub.unsubscribe(); sub = null; }
+  if(!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey: chaveVapid() });
+  return sub;
+}
+// Só com um toque do utilizador (botão 🔔): pede a licença se ainda não foi dada
 async function subscreverPush(){
   if(!('PushManager' in window)){ showToast('Este telemóvel só permite notificações com a app instalada no ecrã principal'); return null; }
-  if(await Notification.requestPermission() !== 'granted'){ showToast('Notificações não autorizadas'); return null; }
-  const reg = await navigator.serviceWorker.ready;
-  const chave = Uint8Array.from(atob(VAPID_PUBLICA.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
-  return reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:chave });
+  if(Notification.permission !== 'granted' && await Notification.requestPermission() !== 'granted'){ showToast('Notificações não autorizadas'); return null; }
+  return obterSubscricaoPush();
 }
-// Mostra no botão se este aparelho já recebe notificações
+// Liga esta subscrição à conta no servidor e só então a marca como ativa neste aparelho
+async function registarPushNoServidor(sub, gestor){
+  const { error } = gestor
+    ? await sb.rpc('gestor_push', { p_sub: sub.toJSON() })
+    : await sb.rpc('portal_push', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug, p_sub: sub.toJSON() });
+  if(error) throw error;
+  try{ localStorage.setItem(gestor ? 'ringue_push_gestor' : 'ringue_push_socio', sub.endpoint); }catch(e){}
+}
+// Mostra no botão se este aparelho recebe mesmo notificações (subscrição criada E registada no servidor)
 async function atualizarEstadoNotif(){
-  let estado = 'off';
+  let base = 'off', endpoint = null;
   try{
-    if(typeof Notification === 'undefined' || !('PushManager' in window) || !('serviceWorker' in navigator)) estado = 'nd';
-    else if(Notification.permission === 'denied') estado = 'bloq';
+    if(typeof Notification === 'undefined' || !('PushManager' in window) || !('serviceWorker' in navigator)) base = 'nd';
+    else if(Notification.permission === 'denied') base = 'bloq';
     else if(Notification.permission === 'granted'){
       const reg = await navigator.serviceWorker.getRegistration();
-      if(await reg?.pushManager?.getSubscription()) estado = 'on';
+      const sub = await reg?.pushManager?.getSubscription();
+      if(sub) endpoint = sub.endpoint;
     }
   }catch(e){ console.error(e); }
-  [['btnNotifGestor', '🔔 Avisos de respostas'], ['btnNotifSocio', '🔔 Ativar notificações']].forEach(([id, texto]) => {
+  const lido = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
+  [['btnNotifGestor', '🔔 Avisos de respostas', 'ringue_push_gestor'], ['btnNotifSocio', '🔔 Ativar notificações', 'ringue_push_socio']].forEach(([id, texto, chave]) => {
     const b = document.getElementById(id);
-    if(b) b.textContent = estado === 'on' ? '🔔 Notificações ativas' : estado === 'bloq' ? '🔕 Bloqueadas no telemóvel' : texto;
+    if(!b) return;
+    const ativo = !!endpoint && lido(chave) === endpoint;
+    b.textContent = ativo ? '🔔 Notificações ativas' : base === 'bloq' ? '🔕 Bloqueadas no telemóvel' : texto;
   });
 }
 async function ativarNotificacoes(gestor){
@@ -1640,10 +1718,7 @@ async function ativarNotificacoes(gestor){
   try{
     const sub = await subscreverPush();
     if(!sub) return;
-    const { error } = gestor
-      ? await sb.rpc('gestor_push', { p_sub: sub.toJSON() })
-      : await sb.rpc('portal_push', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug, p_sub: sub.toJSON() });
-    if(error) throw error;
+    await registarPushNoServidor(sub, !!gestor);
     showToast('Notificações ativadas');
   }catch(e){ console.error(e); showToast('Não foi possível ativar as notificações'); }
   finally{ atualizarEstadoNotif(); }
@@ -1653,13 +1728,12 @@ async function sincronizarPush(gestor){
   try{
     if(!sb || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
     if(typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-    const sub = await subscreverPush();
-    if(!sub) return;
-    const { error } = gestor
-      ? await sb.rpc('gestor_push', { p_sub: sub.toJSON() })
-      : await sb.rpc('portal_push', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug, p_sub: sub.toJSON() });
-    if(error) console.error('Push', error);
-  }catch(e){ console.error('Push', e); }
+    const sub = await obterSubscricaoPush();
+    await registarPushNoServidor(sub, !!gestor);
+  }catch(e){
+    console.error('Push', e);
+    showToast('Não foi possível religar as notificações. Toca no botão 🔔 para tentar de novo.', true);
+  }
   finally{ atualizarEstadoNotif(); }
 }
 // Chat interno: grava a mensagem na conversa de cada sócio e avisa por notificação
@@ -1859,10 +1933,19 @@ function ligarAvisos(ligado){
 async function sairSocio(){
   try{
     const reg = await navigator.serviceWorker?.getRegistration();
-    await (await reg?.pushManager?.getSubscription())?.unsubscribe();
+    const sub = await reg?.pushManager?.getSubscription();
+    let removido = false;
+    if(sub && sb && CLIENT_CONTEXT){
+      // Apaga só o registo deste sócio; a subscrição do telemóvel fica (o gestor pode usá-la)
+      const { error } = await sb.rpc('portal_push_remover', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug, p_endpoint: sub.endpoint });
+      removido = !error;
+    }
+    // Servidor ainda sem a função nova: comportamento antigo
+    if(sub && !removido) await sub.unsubscribe();
   }catch(e){ console.error(e); }
   localStorage.removeItem('ringue_link_socio');
   localStorage.removeItem('ringue_ultimo_socio');
+  localStorage.removeItem('ringue_push_socio');
   window.location.replace(window.location.pathname);
 }
 async function handleForgotPassword(){
@@ -1878,12 +1961,35 @@ async function handleForgotPassword(){
   if(error){ mostrarMensagemLogin(traduzirErroAuth(error)); return; }
   mostrarMensagemLogin('Enviámos um email com o link para definires uma nova palavra-passe.', true);
 }
-async function definirNovaPassword(){
-  const nova = prompt('Define a tua nova palavra-passe (mínimo 6 caracteres):');
-  if(!nova) return;
-  if(nova.length < 6){ alert('A palavra-passe tem de ter pelo menos 6 caracteres.'); return; }
+function definirNovaPassword(){
+  document.getElementById('novaPassInput').value = '';
+  document.getElementById('novaPassRepetir').value = '';
+  document.getElementById('novaPassErro').textContent = '';
+  document.getElementById('novaPassBtn').disabled = false;
+  openModal('modalNovaPassword');
+  setTimeout(() => document.getElementById('novaPassInput').focus(), 80);
+}
+async function guardarNovaPassword(){
+  const btn = document.getElementById('novaPassBtn');
+  const erroEl = document.getElementById('novaPassErro');
+  if(btn.disabled) return;
+  const nova = document.getElementById('novaPassInput').value;
+  const repetida = document.getElementById('novaPassRepetir').value;
+  if(nova.length < 6){ erroEl.textContent = 'A palavra-passe tem de ter pelo menos 6 caracteres.'; return; }
+  if(nova !== repetida){ erroEl.textContent = 'As duas palavras-passe não são iguais.'; return; }
+  btn.disabled = true;
+  erroEl.textContent = '';
   const { error } = await sb.auth.updateUser({ password: nova });
-  showToast(error ? 'Não foi possível alterar a palavra-passe' : 'Palavra-passe alterada ✔');
+  if(error){
+    console.error(error);
+    erroEl.textContent = 'Não foi possível alterar a palavra-passe. Tenta novamente.';
+    btn.disabled = false;
+    return;
+  }
+  document.getElementById('novaPassInput').value = '';
+  document.getElementById('novaPassRepetir').value = '';
+  closeModal('modalNovaPassword');
+  showToast('Palavra-passe alterada ✔');
 }
 
 async function iniciarSessao(user){
@@ -1926,6 +2032,13 @@ if('serviceWorker' in navigator && (location.protocol === 'https:' || location.h
 async function handleLogout(){
   if(!confirm('Terminar sessão?')) return;
   try{ if(_pending) await flushSave(); }catch(e){}
+  // Este telemóvel deixa de receber os avisos do gestor (ao entrar de novo volta a ligar-se sozinho)
+  try{
+    const reg = await navigator.serviceWorker?.getRegistration();
+    const sub = await reg?.pushManager?.getSubscription();
+    if(sub) await sb.rpc('gestor_push_remover', { p_endpoint: sub.endpoint });
+  }catch(e){ console.error(e); }
+  try{ localStorage.removeItem('ringue_push_gestor'); }catch(e){}
   try{ await sb.auth.signOut(); }catch(e){ console.error(e); }
   pararPollingChat();
   CURRENT_USER = null; USER_ID = null; GYM_ID = null; PT_PINS = []; VERSAO_NUVEM = null; _conflito = false;
@@ -2463,15 +2576,21 @@ function selecionarFotoCheckin(event){
   const reader = new FileReader();
   reader.onload = e => {
     img.onload = () => {
-      // Redimensiona/comprime para caber confortavelmente no localStorage
-      const maxLado = 800;
+      // Redimensiona e comprime (cerca de 50-120 KB por foto)
+      const maxLado = 720;
       let { width, height } = img;
       if(width > height && width > maxLado){ height = height*(maxLado/width); width = maxLado; }
       else if(height > maxLado){ width = width*(maxLado/height); height = maxLado; }
       const canvas = document.createElement('canvas');
       canvas.width = width; canvas.height = height;
       canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-      checkinFotoBase64 = canvas.toDataURL('image/jpeg', 0.7);
+      let qualidade = 0.7;
+      let saida = canvas.toDataURL('image/jpeg', qualidade);
+      while(saida.length > 160000 && qualidade > 0.4){
+        qualidade -= 0.1;
+        saida = canvas.toDataURL('image/jpeg', qualidade);
+      }
+      checkinFotoBase64 = saida;
       document.getElementById('checkinFotoImg').src = checkinFotoBase64;
       document.getElementById('checkinFotoPreview').style.display = 'block';
     };
@@ -3878,7 +3997,7 @@ function renderPagamentos(){
       <td data-label="Data">${p.estado==='pago' ? '' : 'Vence '}${formatarData(p.data)}</td>
       <td data-label="Estado">${tagEstadoPag(p.estado)}</td>
       <td>
-        ${p.estado==='pago' ? `<button class="btn-icon-small" onclick="enviarComprovativo('${p.id}')">Comprovativo</button> ` : `<button class="btn-icon-small" onclick="marcarPago('${p.id}')">Marcar pago</button> `}
+        ${p.estado==='pago' ? `<button class="btn-icon-small" onclick="enviarComprovativo('${p.id}')">Comprovativo</button> <button class="btn-icon-small" onclick="descarregarComprovativoPdf('${p.id}')">PDF</button> ` : `<button class="btn-icon-small" onclick="marcarPago('${p.id}')">Marcar pago</button> `}
         <button class="btn-danger" onclick="deletePagamento('${p.id}')">${p.auto && p.estado!=='pago' ? 'Anular' : 'Remover'}</button>
       </td>
     </tr>
@@ -4232,6 +4351,108 @@ function enviarComprovativo(id){
   else if(s.email) enviarEmailSocios([s], texto);
   else showToast('O sócio não tem contacto nem email');
 }
+/* PDF-COMPROVATIVO-INI */
+// Comprovativo em PDF (sem bibliotecas: funciona offline). Não é fatura.
+function pdfTexto(t){
+  const mapa = { '€':'\x80', '–':'\x96', '—':'\x97', '‘':'\x91', '’':'\x92', '“':'\x93', '”':'\x94', '•':'\x95' };
+  let out = '';
+  for(const ch of String(t).replace(/[\r\n\t]/g, ' ').replace(/[\u00A0\u202F]/g, ' ')){
+    const c = ch.codePointAt(0);
+    let b = mapa[ch] !== undefined ? mapa[ch] : (c < 256 ? ch : '?');
+    if(b === '(' || b === ')' || b === '\\') b = '\\' + b;
+    out += b;
+  }
+  return out;
+}
+function pdfQuebrar(t, max){
+  const palavras = String(t).split(/\s+/).filter(Boolean);
+  const linhas = []; let atual = '';
+  palavras.forEach(w => {
+    while(w.length > max){ if(atual){ linhas.push(atual); atual = ''; } linhas.push(w.slice(0, max)); w = w.slice(max); }
+    if((atual + ' ' + w).trim().length > max){ linhas.push(atual); atual = w; }
+    else atual = (atual + ' ' + w).trim();
+  });
+  if(atual) linhas.push(atual);
+  return linhas.length ? linhas : [''];
+}
+// itens: { x, y, tam, neg, cinza, txt } ou { raw }
+function pdfConstruir(itens){
+  let cont = '';
+  itens.forEach(i => {
+    if(i.raw){ cont += i.raw + '\n'; return; }
+    cont += 'BT /' + (i.neg ? 'F2' : 'F1') + ' ' + i.tam + ' Tf ' + (i.cinza ? '0.4 g ' : '0 g ') +
+            i.x + ' ' + i.y + ' Td (' + pdfTexto(i.txt) + ') Tj ET\n';
+  });
+  const objs = [];
+  objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+  objs[2] = '<< /Type /Pages /Kids [3 0 R] /Count 1 >>';
+  objs[3] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>';
+  objs[4] = '<< /Length ' + cont.length + ' >>\nstream\n' + cont + 'endstream';
+  objs[5] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+  objs[6] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+  let pdf = '%PDF-1.4\n'; const pos = [];
+  for(let n = 1; n <= 6; n++){ pos[n] = pdf.length; pdf += n + ' 0 obj\n' + objs[n] + '\nendobj\n'; }
+  const xref = pdf.length;
+  pdf += 'xref\n0 7\n0000000000 65535 f \n';
+  for(let n = 1; n <= 6; n++) pdf += String(pos[n]).padStart(10, '0') + ' 00000 n \n';
+  pdf += 'trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF';
+  return new Blob([Uint8Array.from(pdf, c => c.charCodeAt(0))], { type: 'application/pdf' });
+}
+function dataCompleta(iso){ return iso ? String(iso).split('-').reverse().join('/') : '—'; }
+function pdfComprovativo(p, s){
+  const cfg = DATA.config || {};
+  const it = [];
+  it.push({ x:60, y:780, tam:22, neg:true, txt: cfg.nome || 'Ginásio' });
+  let y = 760;
+  [cfg.morada, cfg.contacto].filter(Boolean).forEach(t => {
+    pdfQuebrar(t, 80).forEach(l => { it.push({ x:60, y, tam:10, cinza:true, txt:l }); y -= 14; });
+  });
+  y -= 6;
+  it.push({ raw: 'q 0.8 G 0.6 w 60 ' + y + ' m 535 ' + y + ' l S Q' });
+  y -= 40;
+  it.push({ x:60, y, tam:14, neg:true, txt:'COMPROVATIVO DE PAGAMENTO' });
+  y -= 40;
+  const mesTxt = p.mes ? nomeMes(p.mes) : '';
+  const linhas = [
+    ['Sócio', s.nome || ''],
+    ['Plano', s.plano || ''],
+    ['Período', mesTxt ? mesTxt.charAt(0).toUpperCase() + mesTxt.slice(1) : ''],
+    ['Valor', '€' + Number(p.valor || 0).toLocaleString('pt-PT', { minimumFractionDigits:2, maximumFractionDigits:2 }), true],
+    ['Data de pagamento', dataCompleta(p.data)],
+    ['Referência', p.id || '']
+  ].filter(l => l[1]);
+  linhas.forEach(([rot, val, grande]) => {
+    it.push({ x:60, y, tam:10, cinza:true, txt: rot });
+    pdfQuebrar(val, 48).forEach((l, k) => {
+      it.push({ x:200, y: y - k * 16, tam: grande ? 16 : 12, neg: !!grande, txt: l });
+      if(k > 0) y -= 16;
+    });
+    y -= 32;
+  });
+  it.push({ raw: 'q 0.8 G 0.6 w 60 ' + y + ' m 535 ' + y + ' l S Q' });
+  y -= 28;
+  it.push({ x:60, y, tam:10, cinza:true, txt:'Este comprovativo não serve de fatura.' });
+  it.push({ x:60, y: y - 16, tam:9, cinza:true, txt:'Emitido em ' + dataCompleta(hojeISO()) });
+  return pdfConstruir(it);
+}
+async function descarregarComprovativoPdf(id){
+  const p = DATA.pagamentos.find(x => x.id === id);
+  const s = p && DATA.socios.find(x => x.id === p.socioId);
+  if(!s) return;
+  const blob = pdfComprovativo(p, s);
+  const base = String(s.nome || 'socio').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'socio';
+  const nome = 'comprovativo-' + base + '-' + (p.data || hojeISO()) + '.pdf';
+  try{
+    const f = new File([blob], nome, { type: 'application/pdf' });
+    if(navigator.canShare && navigator.canShare({ files: [f] })){
+      await navigator.share({ files: [f], title: 'Comprovativo de pagamento' });
+      return;
+    }
+  }catch(e){ if(e && e.name === 'AbortError') return; console.error(e); }
+  descarregarFicheiro(blob, nome);
+}
+/* PDF-COMPROVATIVO-FIM */
 function exportarSocios(){
   exportarCSV('socios', [['Nome','Contacto','Email','Plano','Estado','Inscrito em','Última visita'],
     ...DATA.socios.map(s => [s.nome, s.contacto, s.email, s.plano, s.estado, s.inscritoEm, s.ultimaVisita])]);
@@ -4246,9 +4467,17 @@ async function exportBackup(){
   const copia = Object.assign({}, DATA, { registosProgresso: (DATA.registosProgresso || []).map(r => Object.assign({}, r)) });
   if(sb && GYM_ID){
     try{
-      const { data, error } = await sb.from('registos').select('id, foto').eq('gym_id', GYM_ID).not('foto', 'is', null);
-      if(error) throw error;
-      const fotos = {}; (data || []).forEach(f => { fotos[f.id] = f.foto; });
+      showToast('A preparar o backup com as fotos…');
+      // Vai buscar as fotos aos poucos (40 de cada vez) para não sobrecarregar o telemóvel nem o servidor
+      const fotos = {};
+      const passo = 40;
+      for(let i = 0; ; i += passo){
+        const { data, error } = await sb.from('registos').select('id, foto')
+          .eq('gym_id', GYM_ID).not('foto', 'is', null).order('id').range(i, i + passo - 1);
+        if(error) throw error;
+        (data || []).forEach(f => { fotos[f.id] = f.foto; });
+        if(!data || data.length < passo) break;
+      }
       copia.registosProgresso.forEach(r => { if(fotos[r.id]) r.foto = fotos[r.id]; });
     }catch(e){ console.error(e); showToast('Atenção: o backup segue sem as fotos dos check-ins', true); }
   }
@@ -4483,23 +4712,42 @@ async function aguardarGravacao(){
     await new Promise(r => setTimeout(r, 200));
   }
 }
-async function definirPinPT(id){
+let PIN_PT_ALVO = null;
+function definirPinPT(id){
   const i = DATA.instrutores.find(x => x.id === id);
   if(!i) return;
-  const pin = prompt('Define o PIN de ' + i.nome + ' (4 a 6 números):');
-  if(pin === null) return;
-  if(!/^[0-9]{4,6}$/.test(pin.trim())){ showToast('O PIN tem de ter 4 a 6 números'); return; }
+  PIN_PT_ALVO = id;
+  document.getElementById('pinPTTitulo').textContent = (PT_PINS.includes(id) ? 'Mudar PIN de ' : 'Definir PIN de ') + i.nome;
+  document.getElementById('pinPTInput').value = '';
+  document.getElementById('pinPTErro').textContent = '';
+  document.getElementById('pinPTBtn').disabled = false;
+  openModal('modalPinPT');
+  setTimeout(() => document.getElementById('pinPTInput').focus(), 80);
+}
+async function guardarPinPT(){
+  const id = PIN_PT_ALVO;
+  const erroEl = document.getElementById('pinPTErro');
+  const btn = document.getElementById('pinPTBtn');
+  if(!id || btn.disabled) return;
+  const pin = document.getElementById('pinPTInput').value.trim();
+  if(!/^[0-9]{4,6}$/.test(pin)){ erroEl.textContent = 'O PIN tem de ter 4 a 6 números.'; return; }
+  btn.disabled = true;
+  erroEl.textContent = '';
   await aguardarGravacao(); // o instrutor tem de já estar guardado na nuvem
-  const { error } = await sb.rpc('definir_pin_pt', { p_instrutor: id, p_pin: pin.trim() });
+  const { error } = await sb.rpc('definir_pin_pt', { p_instrutor: id, p_pin: pin });
   if(error){
     console.error(error);
     const m = (error.message || '');
-    showToast(m.includes('instrutor_invalido') ? 'Guarda primeiro o instrutor e tenta de novo'
-            : (m.includes('schema cache') || m.includes('function')) ? 'Corre o supabase-setup_v3.sql no Supabase'
-            : 'Não foi possível guardar o PIN');
+    erroEl.textContent = m.includes('instrutor_invalido') ? 'Guarda primeiro o instrutor e tenta de novo.'
+            : (m.includes('schema cache') || m.includes('function')) ? 'Corre o supabase-setup_v3.sql no Supabase.'
+            : 'Não foi possível guardar o PIN. Tenta novamente.';
+    btn.disabled = false;
     return;
   }
   if(!PT_PINS.includes(id)) PT_PINS.push(id);
+  PIN_PT_ALVO = null;
+  document.getElementById('pinPTInput').value = '';
+  closeModal('modalPinPT');
   renderInstrutores();
   showToast('PIN guardado ✔');
 }
