@@ -1253,6 +1253,23 @@
   </div>
 </div>
 
+<!-- ===== MODAL: LER QR DA RECEÇÃO ===== -->
+<div class="modal-overlay" id="modalScanQr">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title">Ler QR da receção</div>
+      <button class="modal-close" onclick="fecharScannerQr()">✕</button>
+    </div>
+    <div style="border-radius:12px; overflow:hidden; background:#000;">
+      <video id="scanQrVideo" playsinline muted style="width:100%; display:block; max-height:55vh; object-fit:cover;"></video>
+    </div>
+    <div id="scanQrEstado" style="font-size:13px; color:var(--muted); margin-top:10px; min-height:18px;">A abrir a câmara…</div>
+    <div class="modal-actions">
+      <a class="btn-ghost" href="googleapp://lens" style="display:block; text-align:center; text-decoration:none;">Abrir o Google Lens</a>
+    </div>
+  </div>
+</div>
+
 <!-- ===== MODAL: NOVA PALAVRA-PASSE ===== -->
 <div class="modal-overlay" id="modalNovaPassword">
   <div class="modal-box">
@@ -1462,6 +1479,7 @@
           <button class="btn-ghost" style="width:100%; margin-top:8px;" onclick="removerFotoCheckin()">Remover foto</button>
         </div>
         <button class="btn-block" id="btnCheckinHoje" onclick="registarCheckinHoje()" style="margin-bottom:10px;">💪 Feito por hoje</button>
+        <button class="btn-ghost" style="width:100%; margin-bottom:10px;" onclick="abrirScannerQr()">📷 Ler QR da receção</button>
         <button class="btn-ghost" style="width:100%;" onclick="document.getElementById('checkinFotoInput').click()">📷 Adicionar foto (opcional)</button>
         <input type="file" id="checkinFotoInput" accept="image/*" capture="environment" style="display:none;" onchange="selecionarFotoCheckin(event)">
       </div>
@@ -2616,6 +2634,86 @@ async function carregarFotoRegisto(id, btn){
   }
 }
 
+/* SCANNER-QR-INI */
+// Lê o QR de check-in da receção dentro da própria app (câmara + BarcodeDetector, ou jsQR como alternativa)
+let _scan = { stream:null, timer:null, canvas:null, ocupado:false };
+function carregarJsQR(){
+  if(window.jsQR) return Promise.resolve();
+  return new Promise((res, rej) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+    sc.onload = () => res();
+    sc.onerror = () => rej(new Error('jsqr_indisponivel'));
+    document.head.appendChild(sc);
+  });
+}
+function pararCameraQr(){
+  clearInterval(_scan.timer); _scan.timer = null;
+  if(_scan.stream){ _scan.stream.getTracks().forEach(t => t.stop()); _scan.stream = null; }
+  const v = document.getElementById('scanQrVideo');
+  if(v){ v.pause(); v.srcObject = null; }
+}
+function fecharScannerQr(){ pararCameraQr(); closeModal('modalScanQr'); }
+document.addEventListener('visibilitychange', () => { if(document.hidden) fecharScannerQr(); });
+// É o QR da receção desta app? (mesmo endereço, com ?checkin=1)
+function qrEhCheckin(texto){
+  try{
+    const limpa = p => p.replace(/index\.html$/i, '');
+    const u = new URL(texto, window.location.href);
+    return u.origin === window.location.origin
+      && limpa(u.pathname) === limpa(window.location.pathname)
+      && u.searchParams.get('checkin') === '1';
+  }catch(e){ return false; }
+}
+async function abrirScannerQr(){
+  if(!CLIENT_CONTEXT){ showToast('Link inválido'); return; }
+  const estado = document.getElementById('scanQrEstado');
+  const video = document.getElementById('scanQrVideo');
+  estado.textContent = 'A abrir a câmara…';
+  openModal('modalScanQr');
+  try{
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('sem_camara');
+    _scan.stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal:'environment' } }, audio:false });
+    video.srcObject = _scan.stream;
+    await video.play();
+    let detetor = null;
+    if('BarcodeDetector' in window){ try{ detetor = new BarcodeDetector({ formats:['qr_code'] }); }catch(e){ detetor = null; } }
+    if(!detetor) await carregarJsQR();
+    estado.textContent = 'Aponta a câmara para o QR da receção';
+    if(!_scan.canvas) _scan.canvas = document.createElement('canvas');
+    const ctx = _scan.canvas.getContext('2d', { willReadFrequently:true });
+    let ultimoAviso = 0;
+    _scan.timer = setInterval(async () => {
+      if(_scan.ocupado || video.readyState < 2 || !video.videoWidth) return;
+      _scan.ocupado = true;
+      try{
+        let texto = null;
+        if(detetor){
+          const r = await detetor.detect(video);
+          if(r.length) texto = r[0].rawValue;
+        } else {
+          const w = Math.min(640, video.videoWidth), h = Math.round(video.videoHeight * w / video.videoWidth);
+          _scan.canvas.width = w; _scan.canvas.height = h;
+          ctx.drawImage(video, 0, 0, w, h);
+          const r = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts:'dontInvert' });
+          if(r) texto = r.data;
+        }
+        if(texto){
+          if(qrEhCheckin(texto)){ fecharScannerQr(); registarCheckinHoje(); }
+          else if(Date.now() - ultimoAviso > 2500){ ultimoAviso = Date.now(); estado.textContent = 'Este QR não é o de check-in da receção'; }
+        }
+      }catch(e){ console.error(e); }
+      finally{ _scan.ocupado = false; }
+    }, 300);
+  }catch(e){
+    console.error(e);
+    pararCameraQr();
+    estado.textContent = (e && e.name === 'NotAllowedError') ? 'A câmara está bloqueada. Permite o acesso à câmara nas definições do telemóvel.'
+      : (e && e.message === 'jsqr_indisponivel') ? 'Sem ligação para preparar o leitor. Tenta de novo ou usa o Google Lens.'
+      : 'Não foi possível abrir a câmara. Podes usar o Google Lens.';
+  }
+}
+/* SCANNER-QR-FIM */
 async function registarCheckinHoje(){
   if(!CLIENT_CONTEXT){ showToast('Link inválido'); return; }
   const { dadosGinasio, socio, gymId, slug } = CLIENT_CONTEXT;
