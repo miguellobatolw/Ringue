@@ -612,6 +612,8 @@
     </div>
 
     <div class="login-card">
+      <button class="btn-google" onclick="handleGoogleLogin(true)">Sou sócio: entrar com Google</button>
+      <div class="login-divider">ginásio</div>
       <div class="login-roles">
         <button class="active" data-role="gerente" onclick="alternarPapel('gerente')">Gerente</button>
         <button data-role="pt" onclick="alternarPapel('pt')">PT</button>
@@ -740,11 +742,14 @@
         <button class="btn-primary" onclick="showTab('socios', document.querySelector('[data-tab=socios]')); openSocioModal();">+ Novo Sócio</button>
       </div>
 
+      <button class="btn-secondary" style="margin-bottom:14px;" onclick="abrirQrRececao()">QR de check-in (receção)</button>
       <div class="stats-row" id="dashStats"></div>
 
       <div class="card" id="dashAlertsCard" style="margin-bottom:20px;">
         <div id="dashAlerts"></div>
       </div>
+
+      <div class="card" id="dashGraficos" style="margin-bottom:20px;"></div>
 
       <div class="grid-2">
         <div class="card">
@@ -794,6 +799,7 @@
           <option value="atraso">Pagamento em atraso</option>
           <option value="inativo">Inativo</option>
         </select>
+        <button class="btn-secondary" onclick="exportarSocios()">Exportar CSV</button>
       </div>
       <div class="card" style="padding:0;">
         <table class="data-table">
@@ -901,6 +907,8 @@
           <option value="">Todos os estados</option>
           <option value="atraso">Só em atraso (todos os meses)</option>
         </select>
+        <button class="btn-secondary" onclick="exportarPagamentos()">Exportar CSV</button>
+        <label style="display:flex; gap:8px; align-items:center;"><input type="checkbox" id="avisarAtrasos" onchange="ligarAvisos(this.checked)"> Avisar atrasos por notificação</label>
       </div>
 
       <div class="stats-row" id="pagamentosStats"></div>
@@ -1127,6 +1135,7 @@
       <label class="form-label">Quem veio? (<span id="presencaContagem">0</span> presentes)</label>
       <div id="presencaLista" style="max-height:260px; overflow-y:auto; background:var(--ink); border:1px solid var(--line); border-radius:8px; padding:8px 12px;"></div>
     </div>
+    <div id="presencaReservas" style="margin-top:10px; font-size:13px;"></div>
     <div class="modal-actions">
       <button class="btn-block" onclick="guardarPresencas()">Guardar presenças</button>
     </div>
@@ -1186,6 +1195,7 @@
         <option>Email</option>
         <option>SMS</option>
         <option>WhatsApp</option>
+        <option>Notificação</option>
       </select>
     </div>
     <div class="form-row" style="margin-bottom:0;">
@@ -1248,6 +1258,25 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modalRgpd">
+  <div class="modal-box">
+    <div class="modal-head"><div class="modal-title">Os teus dados</div></div>
+    <p><strong id="rgpdGinasio"></strong> guarda o teu nome e contactos, e o que registares aqui: peso, notas, treinos, fotos e reservas. Serve para gerir a tua inscrição e acompanhar a tua evolução.</p>
+    <p>Podes pedir para ver, corrigir ou apagar os teus dados, ou retirar este consentimento, falando com o ginásio.</p>
+    <button class="btn-block" onclick="aceitarConsentimento()">Aceito</button>
+    <button class="btn-secondary" style="display:block; margin:10px auto 0;" onclick="sairSocio()">Não aceito</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalQrRececao">
+  <div class="modal-box" style="text-align:center;">
+    <div class="modal-head"><div class="modal-title">Check-in</div>
+      <button class="modal-close" onclick="closeModal('modalQrRececao')">✕</button></div>
+    <div style="margin-bottom:14px;">Lê com a câmara para registar o treino de hoje.</div>
+    <div id="qrRececaoImg" style="width:240px; max-width:100%; margin:0 auto; border-radius:12px; overflow:hidden; background:#fff;"></div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modalQrSocio">
   <div class="modal-box" style="text-align:center;">
     <div class="modal-head">
@@ -1301,6 +1330,9 @@
         <div class="empty-state" id="clientPlanoEmpty" style="display:none;">O teu instrutor ainda não montou o teu plano de treino.</div>
       </div>
 
+      <div class="section-title">Reservar aulas</div>
+      <div class="card" style="background:var(--panel);" id="clientAulas"></div>
+
       <div class="section-title">Check-in de hoje</div>
       <div class="card" style="background:var(--panel);">
         <div id="checkinFotoPreview" style="display:none; margin-bottom:14px;">
@@ -1331,11 +1363,16 @@
         <button class="btn-block" onclick="logEntry()">Guardar registo</button>
       </div>
 
+      <div class="section-title">Evolução do peso</div>
+      <div class="card" style="background:var(--panel);" id="clientGrafico"></div>
+
       <div class="section-title">Histórico</div>
       <div class="card" style="background:var(--panel);">
         <div id="clientHistorico"></div>
         <div class="empty-state" id="clientHistoricoEmpty" style="display:none;">Ainda não há registos. Regista o teu primeiro peso acima.</div>
       </div>
+      <button class="btn-secondary" style="display:block; margin:20px auto 0;" onclick="sairSocio()">Sair</button>
+      <button class="btn-block" onclick="ativarNotificacoes()">🔔 Ativar notificações</button>
       <div class="powered-by">Powered by <strong>Ringue</strong></div>
     </div>
   </div>
@@ -1470,13 +1507,66 @@ async function handleLoginSubmit(){
     btn.textContent = AUTH_MODE === 'criar' ? 'Criar conta' : 'Entrar';
   }
 }
-async function handleGoogleLogin(){
+async function handleGoogleLogin(comoSocio){
   if(!sb){ avisoNaoConfigurado(); return; }
+  // Marca quem está a entrar, para saber o que fazer no regresso do Google
+  if(comoSocio) localStorage.setItem('ringue_socio_google', Date.now());
+  else localStorage.removeItem('ringue_socio_google');
   const { error } = await sb.auth.signInWithOAuth({
     provider: 'google',
     options: { redirectTo: window.location.origin + window.location.pathname }
   });
   if(error){ mostrarMensagemLogin('O login com Google ainda não está ativado. Usa email e palavra-passe.'); }
+}
+// Sócio que voltou do Google: procura a ficha pelo email e abre o portal dele
+async function entrarSocioGoogle(){
+  const { data, error } = await sb.rpc('portal_por_email');
+  await sb.auth.signOut({ scope:'local' }); // o sócio nunca fica com sessão de gestão
+  if(error || !data){
+    if(error) console.error(error);
+    mostrarMensagemLogin(error ? 'O login de sócio ainda não está disponível.' : 'Não há nenhum sócio com este email. Pede ao teu ginásio para o acrescentar à tua ficha.');
+    return;
+  }
+  const link = '?g=' + encodeURIComponent(data.gym) + '&s=' + encodeURIComponent(data.slug);
+  localStorage.setItem('ringue_link_socio', link);
+  window.location.replace(window.location.pathname + link);
+}
+const VAPID_PUBLICA = 'BGO4m8AaWd5Wk7H0UqvD4Hd35MKB12VtEMxCVvlyMMTbuFU_D_RBA7g5Sp1PXpxC91t42iM23UrZ58xtmNiTv7w';
+async function ativarNotificacoes(){
+  if(!('PushManager' in window)){ showToast('Este telemóvel só permite notificações com a app instalada no ecrã principal'); return; }
+  if(!sb || !CLIENT_CONTEXT) return;
+  try{
+    if(await Notification.requestPermission() !== 'granted'){ showToast('Notificações não autorizadas'); return; }
+    const reg = await navigator.serviceWorker.ready;
+    const chave = Uint8Array.from(atob(VAPID_PUBLICA.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:chave });
+    const { error } = await sb.rpc('portal_push', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug, p_sub: sub.toJSON() });
+    if(error) throw error;
+    showToast('Notificações ativadas');
+  }catch(e){ console.error(e); showToast('Não foi possível ativar as notificações'); }
+}
+async function enviarPush(socios, texto, silencioso){
+  if(!sb){ avisoNaoConfigurado(); return; }
+  const { data, error } = await sb.functions.invoke('dynamic-processor', {
+    body: { slugs: socios.map(s => s.slug || s.id), titulo: DATA.config.nome || 'Ginásio', texto }
+  });
+  if(error){ console.error(error); if(!silencioso) showToast('Falhou o envio da notificação'); return 0; }
+  if(!silencioso) showToast('Notificação enviada para ' + data.enviadas + ' dispositivo(s)');
+  return data.enviadas;
+}
+// Os avisos de atraso saem do servidor (função dynamic-processor, no painel "enviar-push", uma vez por dia)
+function ligarAvisos(ligado){
+  DATA.config.avisarAtrasos = ligado;
+  saveData();
+}
+async function sairSocio(){
+  try{
+    const reg = await navigator.serviceWorker?.getRegistration();
+    await (await reg?.pushManager?.getSubscription())?.unsubscribe();
+  }catch(e){ console.error(e); }
+  localStorage.removeItem('ringue_link_socio');
+  localStorage.removeItem('ringue_ultimo_socio');
+  window.location.replace(window.location.pathname);
 }
 async function handleForgotPassword(){
   if(!sb){ avisoNaoConfigurado(); return; }
@@ -1854,6 +1944,70 @@ function primeiroNome(nome){
   return (nome || '').trim().split(' ')[0] || 'Sócio';
 }
 
+// Linha com os últimos 12 pesos (recebe-os do mais antigo para o mais recente)
+function graficoPeso(pesos){
+  const ult = pesos.slice(-12);
+  if(ult.length < 2) return '<div class="empty-state">O gráfico aparece a partir do segundo peso registado.</div>';
+  const v = ult.map(p => Number(p.valor));
+  const min = Math.min(...v), amp = (Math.max(...v) - min) || 1;
+  const pontos = v.map((n,i) => [10 + i * 300 / (v.length - 1), 100 - (n - min) / amp * 80]);
+  return `<svg viewBox="0 0 320 120" style="width:100%; display:block;" role="img" aria-label="Evolução do peso">
+      <polyline fill="none" stroke="#c8f135" stroke-width="3" points="${pontos.map(q => q.join(',')).join(' ')}"/>
+      ${pontos.map(q => `<circle cx="${q[0]}" cy="${q[1]}" r="4" fill="#c8f135"/>`).join('')}
+    </svg>
+    <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted);">
+      <span>${formatarData(ult[0].data)}: ${v[0]} kg</span>
+      <span>${formatarData(ult[ult.length-1].data)}: ${v[v.length-1]} kg</span>
+    </div>`;
+}
+
+// Reserva de aulas (próximos 7 dias)
+async function carregarAulasPortal(){
+  const box = document.getElementById('clientAulas');
+  if(!sb || !CLIENT_CONTEXT) return;
+  const { data, error } = await sb.rpc('portal_aulas', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug });
+  if(error || !data){ console.error(error); box.innerHTML = '<div class="empty-state">Reservas indisponíveis.</div>'; return; }
+  const agora = new Date().toTimeString().slice(0,5);
+  let html = '';
+  for(let n = 0; n < 7; n++){
+    const dia = somarDiasISO(hojeISO(), n);
+    const semana = new Date(dia + 'T00:00:00').getDay();
+    data.aulas.filter(c => diasDaAula(c).includes(semana) && (n > 0 || c.hora > agora))
+      .sort((a,b) => a.hora.localeCompare(b.hora))
+      .forEach(c => {
+        const r = data.reservas.find(x => x.aula === c.id && x.data === dia) || { total:0, pos:null };
+        const livres = Math.max(0, Number(c.vagas || 0) - Number(c.inscritos || 0));
+        const estado = c.fixo ? 'Inscrito' : r.pos ? (r.pos <= livres ? 'Reservado' : 'Em espera: ' + (r.pos - livres) + 'º')
+          : r.total < livres ? (livres - r.total) + ' vaga(s)' : 'Cheia';
+        const botao = c.fixo ? '' : `<button class="btn-secondary" onclick="reservarAula('${escapeHtml(c.id)}','${dia}',${!!r.pos})">${r.pos ? 'Cancelar' : r.total < livres ? 'Reservar' : 'Lista de espera'}</button>`;
+        html += `<div class="member-row"><div class="member-info">
+            <div class="member-name">${escapeHtml(c.nome)}</div>
+            <div class="member-meta">${formatarData(dia)} · ${escapeHtml(c.hora)} · ${estado}</div>
+          </div>${botao}</div>`;
+      });
+  }
+  box.innerHTML = html || '<div class="empty-state">Sem aulas nos próximos dias.</div>';
+}
+async function reservarAula(aula, dia, cancelar){
+  const { error } = await sb.rpc('portal_reservar', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug, p_aula: aula, p_data: dia, p_cancelar: cancelar });
+  if(error){ console.error(error); showToast('Não foi possível guardar a reserva'); return; }
+  showToast(cancelar ? 'Reserva cancelada' : 'Pedido registado');
+  carregarAulasPortal();
+}
+// Gestão: reservas da aula e data abertas nas presenças
+async function mostrarReservas(c, data){
+  const box = document.getElementById('presencaReservas');
+  box.textContent = '';
+  if(!sb || !GYM_ID) return;
+  const res = await sb.from('reservas').select('slug').eq('gym_id', String(GYM_ID)).eq('aula_id', c.id).eq('data', data).order('criado');
+  if(res.error || !res.data.length) return;
+  const livres = Math.max(0, Number(c.vagas || 0) - Number(c.inscritos || 0));
+  box.innerHTML = '<strong>Reservas:</strong> ' + res.data.map((r,i) => {
+    const socio = DATA.socios.find(x => (x.slug || x.id) === r.slug);
+    return escapeHtml(socio ? socio.nome : r.slug) + (i >= livres ? ' (espera)' : '');
+  }).join(', ');
+}
+
 function renderPortalCliente(){
   if(!CLIENT_CONTEXT) return;
   const { dadosGinasio, socio } = CLIENT_CONTEXT;
@@ -1920,6 +2074,8 @@ function renderPortalCliente(){
       <div class="chalk-diff up">este mês</div>
     </div>
   `;
+
+  document.getElementById('clientGrafico').innerHTML = graficoPeso(pesos);
 
   const historico = [...registos].reverse();
   document.getElementById('clientHistoricoEmpty').style.display = historico.length ? 'none' : 'block';
@@ -2096,12 +2252,39 @@ function openModal(id){ document.getElementById(id).classList.add('active'); }
 /* ============================================
    RENDER: DASHBOARD
    ============================================ */
+function nomeMes(m, opcoes = { month:'long', year:'numeric' }){
+  return new Date(m + '-01T00:00:00').toLocaleDateString('pt-PT', opcoes);
+}
+// Barras simples em CSS: um valor por mês
+function graficoBarras(titulo, meses, valores, prefixo){
+  const max = Math.max(1, ...valores);
+  return `<div class="card-title" style="margin-bottom:10px;">${titulo}</div>
+    <div style="display:flex; gap:8px; align-items:flex-end; margin-bottom:18px;">` +
+    meses.map((m,i) => `
+      <div style="flex:1; min-width:0; text-align:center; font-size:11px;">
+        <div>${prefixo}${valores[i].toLocaleString('pt-PT')}</div>
+        <div style="height:${Math.round(valores[i] / max * 80) + 2}px; background:#c8f135; border-radius:4px 4px 0 0; margin:4px 0;"></div>
+        <div style="color:var(--muted);">${nomeMes(m, { month:'short' })}</div>
+      </div>`).join('') + '</div>';
+}
+function renderGraficos(){
+  const meses = [-5,-4,-3,-2,-1,0].map(n => somarMeses(hojeISO().slice(0,7), n));
+  const receita = meses.map(m => DATA.pagamentos
+    .filter(p => p.estado === 'pago' && p.data.startsWith(m))
+    .reduce((t,p) => t + Number(p.valor || 0), 0));
+  const novos = meses.map(m => DATA.socios.filter(s => (s.inscritoEm || '').startsWith(m)).length);
+  document.getElementById('dashGraficos').innerHTML =
+    graficoBarras('Receita (6 meses)', meses, receita, '€') +
+    graficoBarras('Novos sócios (6 meses)', meses, novos, '');
+}
+
 function renderDashboard(){
+  renderGraficos();
   renderAlertas();
   const ativos = DATA.socios.filter(s=>s.estado!=='inativo').length;
   const emRisco = DATA.socios.filter(s=>s.estado==='risco').length;
   const emAtraso = DATA.socios.filter(s=>s.estado==='atraso').length;
-  const receitaMes = DATA.pagamentos.filter(p=>p.estado==='pago').reduce((sum,p)=>sum+Number(p.valor||0),0);
+  const receitaMes = DATA.pagamentos.filter(p=>p.estado==='pago' && p.data.startsWith(hojeISO().slice(0,7))).reduce((sum,p)=>sum+Number(p.valor||0),0);
   const valorAtraso = DATA.pagamentos.filter(p=>p.estado==='atraso').reduce((sum,p)=>sum+Number(p.valor||0),0);
 
   document.getElementById('dashStats').innerHTML = `
@@ -2111,9 +2294,9 @@ function renderDashboard(){
       <div class="stat-delta up">${DATA.socios.length} no total</div>
     </div>
     <div class="stat-card">
-      <div class="stat-label">Receita Registada</div>
+      <div class="stat-label">Receita do Mês</div>
       <div class="stat-value lime">€${receitaMes.toLocaleString('pt-PT')}</div>
-      <div class="stat-delta up">${DATA.pagamentos.filter(p=>p.estado==='pago').length} pagamentos</div>
+      <div class="stat-delta up">${DATA.pagamentos.filter(p=>p.estado==='pago' && p.data.startsWith(hojeISO().slice(0,7))).length} pagamentos</div>
     </div>
     <div class="stat-card">
       <div class="stat-label">Pagamentos em Atraso</div>
@@ -2455,6 +2638,26 @@ function textoLinkSocio(s){
   const primeiro = (s.nome || '').split(' ')[0];
   return `Olá ${primeiro}! Este é o teu link pessoal para acompanhares a tua evolução no ${DATA.config.nome || 'ginásio'}: ${linkEvolucaoSocio(s)}`;
 }
+// RGPD: consentimento na primeira entrada (subir a versão volta a pedir)
+const RGPD_VERSAO = '1';
+function chaveRgpd(){ return 'ringue_rgpd_' + RGPD_VERSAO + '_' + CLIENT_CONTEXT.gymId + '_' + CLIENT_CONTEXT.slug; }
+function pedirConsentimento(){
+  if(localStorage.getItem(chaveRgpd())) return true;
+  document.getElementById('rgpdGinasio').textContent = CLIENT_CONTEXT.dadosGinasio.config.nome || 'O teu ginásio';
+  openModal('modalRgpd');
+  return false;
+}
+async function aceitarConsentimento(){
+  const { error } = await sb.rpc('portal_consentir', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug, p_versao: RGPD_VERSAO });
+  if(error) console.error(error); // sem registo no servidor, volta a pedir na próxima entrada
+  else localStorage.setItem(chaveRgpd(), hojeISO());
+  closeModal('modalRgpd');
+}
+function abrirQrRececao(){
+  const link = window.location.origin + window.location.pathname + '?checkin=1';
+  document.getElementById('qrRececaoImg').innerHTML = qrSvg(link, 240);
+  openModal('modalQrRececao');
+}
 function abrirQrSocio(id){
   const s = DATA.socios.find(x => x.id === id);
   if(!s) return;
@@ -2718,7 +2921,7 @@ function saveSocio(){
   } else {
     const novoId = uid();
     const slug = gerarSlugUnico(nome, DATA.socios, novoId);
-    const novoSocio = { id: novoId, slug, estado:'ativo', cobrarDesde: hojeISO().slice(0,7), ...payload };
+    const novoSocio = { id: novoId, slug, estado:'ativo', cobrarDesde: hojeISO().slice(0,7), inscritoEm: hojeISO(), ...payload };
     novoSocio.estado = calcularEstadoSocio(novoSocio);
     DATA.socios.push(novoSocio);
     idNovoSocio = novoId;
@@ -3136,6 +3339,7 @@ function renderListaPresencas(){
   const c = DATA.aulas.find(x=>x.id===PRESENCA_AULA_ID);
   if(!c) return;
   const data = document.getElementById('presencaData').value;
+  mostrarReservas(c, data);
   const lista = document.getElementById('presencaLista');
   const inscritos = (c.inscricoesSocios||[]).map(id=>DATA.socios.find(s=>s.id===id)).filter(Boolean);
   if(!inscritos.length){
@@ -3220,7 +3424,6 @@ function renderPagamentos(){
   const mesAtual = hojeISO().slice(0,7);
   const meses = [...new Set([mesAtual, ...visiveis.map(p => p.data.slice(0,7))])].sort().reverse();
   const mes = (selMes.value === 'todos' || meses.includes(selMes.value)) ? selMes.value : mesAtual;
-  const nomeMes = m => new Date(m + '-01T00:00:00').toLocaleDateString('pt-PT', { month:'long', year:'numeric' });
   selMes.innerHTML = '<option value="todos">Todos os meses</option>' +
     meses.map(m => `<option value="${m}">${nomeMes(m)}</option>`).join('');
   selMes.value = mes;
@@ -3230,6 +3433,8 @@ function renderPagamentos(){
   const doMes = mes === 'todos' ? visiveis : visiveis.filter(p => p.data.slice(0,7) === mes);
   const lista = (soAtraso ? visiveis.filter(p => p.estado === 'atraso') : [...doMes])
     .sort((a,b)=> b.data.localeCompare(a.data));
+  PAGAMENTOS_VISTA = lista;
+  document.getElementById('avisarAtrasos').checked = !!DATA.config.avisarAtrasos;
   document.getElementById('pagamentosSummary').textContent =
     soAtraso ? 'Em atraso, todos os meses' : mes === 'todos' ? 'Todos os meses' : 'Resumo de ' + nomeMes(mes);
   document.getElementById('pagamentosEmpty').style.display = lista.length ? 'none':'block';
@@ -3264,7 +3469,7 @@ function renderPagamentos(){
       <td data-label="Data">${p.estado==='pago' ? '' : 'Vence '}${formatarData(p.data)}</td>
       <td data-label="Estado">${tagEstadoPag(p.estado)}</td>
       <td>
-        ${p.estado==='pago' ? '' : `<button class="btn-icon-small" onclick="marcarPago('${p.id}')">Marcar pago</button> `}
+        ${p.estado==='pago' ? `<button class="btn-icon-small" onclick="enviarComprovativo('${p.id}')">Comprovativo</button> ` : `<button class="btn-icon-small" onclick="marcarPago('${p.id}')">Marcar pago</button> `}
         <button class="btn-danger" onclick="deletePagamento('${p.id}')">${p.auto && p.estado!=='pago' ? 'Anular' : 'Remover'}</button>
       </td>
     </tr>
@@ -3464,7 +3669,8 @@ function saveMensagem(){
   renderAll();
 
   const alvos = socioAlvo ? [socioAlvo] : DATA.socios;
-  if(canal === 'Email') enviarEmailSocios(alvos, texto);
+  if(canal === 'Notificação') enviarPush(alvos, texto);
+  else if(canal === 'Email') enviarEmailSocios(alvos, texto);
   else if(socioAlvo){
     if(numeroWhatsApp(socioAlvo.contacto)) enviarMensagemSocio(canal, socioAlvo, texto);
     else showToast('Mensagem registada, mas o sócio não tem contacto');
@@ -3575,13 +3781,55 @@ function saveGinasioConfig(){
   renderAll();
   showToast(ligar && !estavaLigado ? `Mensalidades automáticas ativas — ${novas} cobrança(s) criada(s)` : 'Definições guardadas');
 }
-function exportBackup(){
-  const blob = new Blob([JSON.stringify(DATA, null, 2)], { type:'application/json' });
+function descarregarFicheiro(blob, nome){
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = 'ringue-backup.json';
+  a.href = url; a.download = nome;
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+// CSV para Excel em português: separador ";", vírgula decimal e BOM para os acentos
+function exportarCSV(nome, linhas){
+  const celula = v => {
+    if(typeof v === 'number') return String(v).replace('.', ',');
+    let t = String(v ?? '');
+    if(/^[=+\-@]/.test(t)) t = '\t' + t; // impede o Excel de ler texto como fórmula
+    return '"' + t.replace(/"/g, '""') + '"';
+  };
+  const csv = '\uFEFF' + linhas.map(l => l.map(celula).join(';')).join('\r\n');
+  descarregarFicheiro(new Blob([csv], { type:'text/csv;charset=utf-8' }), nome + '-' + hojeISO() + '.csv');
+  showToast('Ficheiro exportado');
+}
+// Comprovativo em texto: WhatsApp se houver número, senão email
+function enviarComprovativo(id){
+  const p = DATA.pagamentos.find(x => x.id === id);
+  const s = p && DATA.socios.find(x => x.id === p.socioId);
+  if(!s) return;
+  const texto = [
+    'Comprovativo de pagamento - ' + (DATA.config.nome || 'Ginásio'),
+    'Sócio: ' + s.nome,
+    'Valor: €' + Number(p.valor || 0).toLocaleString('pt-PT'),
+    'Data: ' + formatarData(p.data),
+    'Referência: ' + p.id,
+    'Este comprovativo não serve de fatura.'
+  ].join('\n');
+  if(numeroWhatsApp(s.contacto)) abrirWhatsApp(s.contacto, texto);
+  else if(s.email) enviarEmailSocios([s], texto);
+  else showToast('O sócio não tem contacto nem email');
+}
+function exportarSocios(){
+  exportarCSV('socios', [['Nome','Contacto','Email','Plano','Estado','Inscrito em','Última visita'],
+    ...DATA.socios.map(s => [s.nome, s.contacto, s.email, s.plano, s.estado, s.inscritoEm, s.ultimaVisita])]);
+}
+// Exporta o que está no ecrã (mês e filtro escolhidos)
+let PAGAMENTOS_VISTA = [];
+function exportarPagamentos(){
+  exportarCSV('pagamentos', [['Data','Sócio','Valor (€)','Estado'],
+    ...PAGAMENTOS_VISTA.map(p => [p.data, nomeSocio(p.socioId), Number(p.valor || 0), p.estado])]);
+}
+function exportBackup(){
+  const blob = new Blob([JSON.stringify(DATA, null, 2)], { type:'application/json' });
+  descarregarFicheiro(blob, 'ringue-backup.json');
   showToast('Backup exportado');
 }
 async function aplicarDadosImportados(imported){
@@ -3969,14 +4217,33 @@ function renderAll(){
     return;
   }
 
+  // QR da receção: abre o portal do último sócio usado neste telemóvel
+  if(params.has('checkin') && !params.has('s')){
+    const link = localStorage.getItem('ringue_ultimo_socio');
+    if(link){ window.location.replace(window.location.pathname + link + '&checkin=1'); return; }
+  }
+
   if(params.has('s') || params.has('g')){
     // Link do sócio — abre direto no Portal Cliente, sem login
     await initPortalCliente();
+    document.getElementById('clientData').value = hojeISO();
+    carregarAulasPortal();
+    if(CLIENT_CONTEXT){
+      localStorage.setItem('ringue_ultimo_socio', '?g=' + encodeURIComponent(CLIENT_CONTEXT.gymId) + '&s=' + encodeURIComponent(CLIENT_CONTEXT.slug));
+      const aceite = pedirConsentimento();
+      if(aceite && params.has('checkin')){
+        history.replaceState(null, '', localStorage.getItem('ringue_ultimo_socio'));
+        const btn = document.getElementById('btnCheckinHoje');
+        if(btn && !btn.disabled) registarCheckinHoje();
+        else showToast('O treino de hoje já está registado');
+      }
+    }
     showView('client', document.querySelector('.proto-switch button:nth-child(3)'));
     return;
   }
 
   showView('login', document.querySelector('.proto-switch button:nth-child(1)'));
+  if(params.has('checkin')) mostrarMensagemLogin('Para fazer check-in, abre primeiro o teu link de sócio ou entra com Google. Depois lê o QR outra vez.');
   if(!sb){ avisoNaoConfigurado(); return; }
 
   sb.auth.onAuthStateChange((evento) => {
@@ -3984,7 +4251,15 @@ function renderAll(){
   });
   try{
     const { data } = await sb.auth.getSession();
-    if(data && data.session){ await iniciarSessao(data.session.user); }
+    const pedidoSocio = Date.now() - Number(localStorage.getItem('ringue_socio_google')) < 600000;
+    localStorage.removeItem('ringue_socio_google');
+    if(data && data.session){
+      if(pedidoSocio) await entrarSocioGoogle();
+      else await iniciarSessao(data.session.user);
+    }
+    else if(localStorage.getItem('ringue_link_socio')){
+      window.location.replace(window.location.pathname + localStorage.getItem('ringue_link_socio'));
+    }
   }catch(e){
     console.error(e);
     mostrarMensagemLogin(traduzirErroAuth(e));
