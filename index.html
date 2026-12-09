@@ -930,9 +930,15 @@
           <div class="page-title">Comunicação</div>
           <div class="page-date">Mensagens enviadas aos sócios</div>
         </div>
-        <button class="btn-primary" onclick="openMensagemModal()">+ Nova Mensagem</button>
+        <div style="display:flex; gap:8px;">
+          <button class="btn-secondary" onclick="ativarNotificacoes(true)">🔔 Avisos de respostas</button>
+          <button class="btn-primary" onclick="openMensagemModal()">+ Nova Mensagem</button>
+        </div>
       </div>
       <div class="card">
+        <div class="section-title">Respostas dos sócios</div>
+        <div id="respostasList"></div>
+        <div class="section-title">Enviadas</div>
         <div id="comunicacaoList"></div>
         <div class="empty-state" id="comunicacaoEmpty" style="display:none;">Ainda não enviaste nenhuma mensagem.</div>
       </div>
@@ -1195,7 +1201,7 @@
         <option>Email</option>
         <option>SMS</option>
         <option>WhatsApp</option>
-        <option>Notificação</option>
+        <option>Chat da app</option>
       </select>
     </div>
     <div class="form-row" style="margin-bottom:0;">
@@ -1328,6 +1334,15 @@
       <div class="card" style="background:var(--panel);">
         <div id="clientPlanoLista"></div>
         <div class="empty-state" id="clientPlanoEmpty" style="display:none;">O teu instrutor ainda não montou o teu plano de treino.</div>
+      </div>
+
+      <div class="section-title">Mensagens</div>
+      <div class="card" style="background:var(--panel);">
+        <div id="chatLista" style="max-height:260px; overflow-y:auto;"></div>
+        <div style="display:flex; gap:8px; margin-top:10px;">
+          <input id="chatTexto" class="form-input" style="flex:1;" placeholder="Escreve ao ginásio" maxlength="500">
+          <button class="btn-secondary" onclick="enviarChatSocio()">Enviar</button>
+        </div>
       </div>
 
       <div class="section-title">Reservar aulas</div>
@@ -1532,18 +1547,45 @@ async function entrarSocioGoogle(){
   window.location.replace(window.location.pathname + link);
 }
 const VAPID_PUBLICA = 'BGO4m8AaWd5Wk7H0UqvD4Hd35MKB12VtEMxCVvlyMMTbuFU_D_RBA7g5Sp1PXpxC91t42iM23UrZ58xtmNiTv7w';
-async function ativarNotificacoes(){
-  if(!('PushManager' in window)){ showToast('Este telemóvel só permite notificações com a app instalada no ecrã principal'); return; }
-  if(!sb || !CLIENT_CONTEXT) return;
+// Pede licença e cria a subscrição push deste telemóvel (sócio e gestor usam a mesma)
+async function subscreverPush(){
+  if(!('PushManager' in window)){ showToast('Este telemóvel só permite notificações com a app instalada no ecrã principal'); return null; }
+  if(await Notification.requestPermission() !== 'granted'){ showToast('Notificações não autorizadas'); return null; }
+  const reg = await navigator.serviceWorker.ready;
+  const chave = Uint8Array.from(atob(VAPID_PUBLICA.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
+  return reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:chave });
+}
+async function ativarNotificacoes(gestor){
+  if(!sb) return;
   try{
-    if(await Notification.requestPermission() !== 'granted'){ showToast('Notificações não autorizadas'); return; }
-    const reg = await navigator.serviceWorker.ready;
-    const chave = Uint8Array.from(atob(VAPID_PUBLICA.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
-    const sub = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:chave });
-    const { error } = await sb.rpc('portal_push', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug, p_sub: sub.toJSON() });
+    const sub = await subscreverPush();
+    if(!sub) return;
+    const { error } = gestor
+      ? await sb.rpc('gestor_push', { p_sub: sub.toJSON() })
+      : await sb.rpc('portal_push', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug, p_sub: sub.toJSON() });
     if(error) throw error;
     showToast('Notificações ativadas');
   }catch(e){ console.error(e); showToast('Não foi possível ativar as notificações'); }
+}
+// Chat interno: grava a mensagem na conversa de cada sócio e avisa por notificação
+async function enviarChat(socios, texto){
+  if(!sb || !GYM_ID){ avisoNaoConfigurado(); return; }
+  const { error } = await sb.from('mensagens').insert(socios.map(s => ({ gym_id: String(GYM_ID), slug: s.slug || s.id, de: 'ginasio', texto })));
+  if(error){ console.error(error); showToast('Falhou o envio da mensagem'); return; }
+  const avisados = await enviarPush(socios, texto, true);
+  showToast('Mensagem entregue no chat' + (avisados ? '' : ' (sem aviso no telemóvel)'));
+}
+async function carregarRespostas(){
+  const box = document.getElementById('respostasList');
+  if(!sb || !GYM_ID){ box.innerHTML = ''; return; }
+  const { data } = await sb.from('mensagens').select('slug, texto, criado').eq('gym_id', String(GYM_ID)).eq('de', 'socio').order('criado', { ascending: false }).limit(30);
+  box.innerHTML = (data || []).map(m => {
+    const socio = DATA.socios.find(x => (x.slug || x.id) === m.slug);
+    return `<div class="member-row"><div class="member-info">
+      <div class="member-name">${escapeHtml(socio ? socio.nome : m.slug)}</div>
+      <div class="member-meta">${formatarData(m.criado.slice(0,10))} · ${escapeHtml(m.texto)}</div></div>
+      ${socio ? `<button class="btn-secondary" onclick="openMensagemModal('${socio.id}')">Responder</button>` : ''}</div>`;
+  }).join('') || '<div class="empty-state">Ainda não há respostas.</div>';
 }
 async function enviarPush(socios, texto, silencioso){
   if(!sb){ avisoNaoConfigurado(); return; }
@@ -1959,6 +2001,25 @@ function graficoPeso(pesos){
       <span>${formatarData(ult[0].data)}: ${v[0]} kg</span>
       <span>${formatarData(ult[ult.length-1].data)}: ${v[v.length-1]} kg</span>
     </div>`;
+}
+
+// Chat do sócio com o ginásio
+async function carregarChat(){
+  const { data } = await sb.rpc('portal_mensagens', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug });
+  const lista = document.getElementById('chatLista');
+  lista.innerHTML = (data || []).map(m => `<div style="display:flex; justify-content:${m.de === 'socio' ? 'flex-end' : 'flex-start'}; margin:6px 0;">
+      <div style="max-width:80%; padding:8px 12px; border-radius:12px; background:${m.de === 'socio' ? '#c8f135' : 'var(--panel)'}; color:${m.de === 'socio' ? '#141414' : 'inherit'};">${escapeHtml(m.texto)}</div></div>`).join('')
+    || '<div class="empty-state">Ainda não há mensagens.</div>';
+  lista.scrollTop = lista.scrollHeight;
+}
+async function enviarChatSocio(){
+  const campo = document.getElementById('chatTexto');
+  const texto = campo.value.trim();
+  if(!texto) return;
+  const { error } = await sb.rpc('portal_enviar_mensagem', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug, p_texto: texto });
+  if(error){ console.error(error); showToast('Não foi possível enviar'); return; }
+  campo.value = '';
+  carregarChat();
 }
 
 // Reserva de aulas (próximos 7 dias)
@@ -3591,6 +3652,7 @@ function processarMensalidades(){
    RENDER: COMUNICAÇÃO
    ============================================ */
 function renderComunicacao(){
+  carregarRespostas();
   const list = document.getElementById('comunicacaoList');
   const lista = [...DATA.mensagens].sort((a,b)=> b.data.localeCompare(a.data));
   document.getElementById('comunicacaoEmpty').style.display = lista.length ? 'none':'block';
@@ -3605,10 +3667,11 @@ function renderComunicacao(){
     </div>
   `).join('');
 }
-function openMensagemModal(){
+function openMensagemModal(destinoId){
   const sel = document.getElementById('mensagemDestino');
   sel.innerHTML = '<option value="">Todos os sócios</option>' +
     DATA.socios.map(s=>`<option value="${s.id}">${escapeHtml(s.nome)}</option>`).join('');
+  sel.value = destinoId || '';
   document.getElementById('mensagemTexto').value = '';
   openModal('modalMensagem');
 }
@@ -3669,7 +3732,7 @@ function saveMensagem(){
   renderAll();
 
   const alvos = socioAlvo ? [socioAlvo] : DATA.socios;
-  if(canal === 'Notificação') enviarPush(alvos, texto);
+  if(canal === 'Chat da app') enviarChat(alvos, texto);
   else if(canal === 'Email') enviarEmailSocios(alvos, texto);
   else if(socioAlvo){
     if(numeroWhatsApp(socioAlvo.contacto)) enviarMensagemSocio(canal, socioAlvo, texto);
@@ -4228,6 +4291,8 @@ function renderAll(){
     await initPortalCliente();
     document.getElementById('clientData').value = hojeISO();
     carregarAulasPortal();
+    carregarChat();
+    document.addEventListener('visibilitychange', () => { if(!document.hidden && CLIENT_CONTEXT) carregarChat(); });
     if(CLIENT_CONTEXT){
       localStorage.setItem('ringue_ultimo_socio', '?g=' + encodeURIComponent(CLIENT_CONTEXT.gymId) + '&s=' + encodeURIComponent(CLIENT_CONTEXT.slug));
       const aceite = pedirConsentimento();
