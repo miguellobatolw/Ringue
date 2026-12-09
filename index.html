@@ -606,6 +606,20 @@
   .mobile-brand-sub{font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.1em;}
   .powered-by{text-align:center; font-size:11px; color:var(--muted); letter-spacing:0.1em; text-transform:uppercase; margin:28px 0 8px;}
   .powered-by strong{color:var(--lime); font-weight:700;}
+
+  /* conversas (chat com os sócios) */
+  .badge-msgs{display:none; min-width:18px; height:18px; padding:0 5px; border-radius:100px; background:var(--chalk-red); color:#fff; font-size:10px; font-weight:800; line-height:18px; text-align:center; font-family:'Inter',sans-serif; letter-spacing:0;}
+  .nav-item .badge-msgs{margin-left:auto;}
+  .bottom-nav-item{position:relative;}
+  .bottom-nav-item .badge-msgs{position:absolute; top:0; left:calc(50% + 4px);}
+  .conversa-row{cursor:pointer;}
+  .conversa-row:hover .member-name{color:var(--lime);}
+  .conversa-row.nao-lida .member-name{font-weight:800;}
+  .conversa-row.nao-lida .member-meta{color:var(--white);}
+  .chat-thread{max-height:45vh; overflow-y:auto; background:var(--ink); border:1px solid var(--line); border-radius:12px; padding:10px 12px;}
+  .chat-bolha{max-width:82%; padding:8px 12px; border-radius:14px 14px 14px 4px; background:var(--panel-2); font-size:14px; line-height:1.4; word-break:break-word; white-space:pre-wrap;}
+  .chat-bolha.minha{background:var(--lime); color:var(--on-lime); border-radius:14px 14px 4px 14px;}
+  .chat-hora{font-size:10px; opacity:.6; margin-top:3px; text-align:right;}
 </style>
 </head>
 <body>
@@ -694,7 +708,7 @@
     <div class="bottom-nav-item" data-tab="horarios" onclick="showTabMobile('horarios', this)"><span class="nav-icon">▤</span>Horários</div>
     <div class="bottom-nav-item" data-tab="planos" onclick="showTabMobile('planos', this)"><span class="nav-icon">✎</span>Planos</div>
     <div class="bottom-nav-item" data-tab="pagamentos" onclick="showTabMobile('pagamentos', this)"><span class="nav-icon">€</span>Pagam.</div>
-    <div class="bottom-nav-item" data-tab="comunicacao" onclick="showTabMobile('comunicacao', this)"><span class="nav-icon">✉</span>Msgs</div>
+    <div class="bottom-nav-item" data-tab="comunicacao" onclick="showTabMobile('comunicacao', this)"><span class="nav-icon">✉</span>Msgs<span class="badge-msgs"></span></div>
     <div class="bottom-nav-item" data-tab="instrutores" onclick="showTabMobile('instrutores', this)"><span class="nav-icon">◐</span>Equipa</div>
     <div class="bottom-nav-item" data-tab="ginasio" onclick="showTabMobile('ginasio', this)"><span class="nav-icon">⚙</span>Ginásio</div>
   </div>
@@ -723,7 +737,7 @@
     <div class="nav-group">
       <div class="nav-label">Negócio</div>
       <div class="nav-item" data-tab="pagamentos" onclick="showTab('pagamentos', this)"><span class="nav-icon">€</span> Pagamentos</div>
-      <div class="nav-item" data-tab="comunicacao" onclick="showTab('comunicacao', this)"><span class="nav-icon">✉</span> Comunicação</div>
+      <div class="nav-item" data-tab="comunicacao" onclick="showTab('comunicacao', this)"><span class="nav-icon">✉</span> Comunicação<span class="badge-msgs"></span></div>
       <div class="nav-item" data-tab="instrutores" onclick="showTab('instrutores', this)"><span class="nav-icon">◐</span> Instrutores</div>
     </div>
 
@@ -950,7 +964,7 @@
         </div>
       </div>
       <div class="card">
-        <div class="section-title">Respostas dos sócios</div>
+        <div class="section-title">Conversas</div>
         <div id="respostasList"></div>
         <div class="section-title">Enviadas</div>
         <div id="comunicacaoList"></div>
@@ -1299,6 +1313,20 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modalChat">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title" id="chatGestorNome">Conversa</div>
+      <button class="modal-close" onclick="fecharChat()">✕</button>
+    </div>
+    <div class="chat-thread" id="chatGestorLista"></div>
+    <div style="display:flex; gap:8px; margin-top:12px;">
+      <input class="form-input" style="flex:1;" id="chatGestorTexto" placeholder="Escreve uma resposta" maxlength="500" onkeydown="if(event.key==='Enter'){ event.preventDefault(); enviarChatThread(); }">
+      <button class="btn-secondary" id="chatGestorEnviar" onclick="enviarChatThread()">Enviar</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modalQrRececao">
   <div class="modal-box" style="text-align:center;">
     <div class="modal-head"><div class="modal-title">Check-in</div>
@@ -1321,6 +1349,10 @@
       <button class="btn-icon-small" id="qrBtnEmail" onclick="enviarQrEmail()">Email</button>
       <button class="btn-icon-small" onclick="copiarLinkQr(this)">Copiar link</button>
       <button class="btn-icon-small" onclick="descarregarQrSocio()">Descarregar QR</button>
+    </div>
+    <div id="qrAvisoAntigo" style="display:none; font-size:12px; color:var(--muted); margin-top:14px;">Este link é do formato antigo (mais fácil de adivinhar). Renova-o e envia o novo ao sócio.</div>
+    <div style="margin-top:10px;">
+      <button class="btn-icon-small" id="qrBtnRenovar" onclick="renovarLinkSocio()">Renovar link</button>
     </div>
     <div class="modal-actions" style="margin-top:16px;">
       <button class="btn-block" onclick="closeModal('modalQrSocio')">Fechar</button>
@@ -1465,7 +1497,7 @@
    a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
    NUNCA coloques aqui a chave "service_role".
 */
-const APP_VERSION = '1.2.0'; // sobe a cada atualização entregue
+const APP_VERSION = '1.3.0'; // sobe a cada atualização entregue
 const SUPABASE_URL = 'https://domcnmaljzgunxzndwys.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_j-FGWfpfEiSoN4iMVwrR-w_BGOiNYbL';
 const SB_CONFIGURADO = SUPABASE_URL.indexOf('https://') === 0 && SUPABASE_ANON_KEY.length > 40;
@@ -1511,8 +1543,13 @@ function traduzirErroAuth(err){
   if(m.includes('failed to fetch') || m.includes('network')) return 'Sem ligação à internet. Tenta de novo.';
   return 'Ocorreu um erro. Tenta novamente.';
 }
+function textoSemSupabase(){
+  return SB_CONFIGURADO
+    ? 'Não foi possível carregar a app (sem ligação?). Liga-te à internet e recarrega a página.'
+    : 'A app ainda não está ligada ao Supabase. Preenche SUPABASE_URL e SUPABASE_ANON_KEY no início do código.';
+}
 function avisoNaoConfigurado(){
-  mostrarMensagemLogin('A app ainda não está ligada ao Supabase. Preenche SUPABASE_URL e SUPABASE_ANON_KEY no início do código.');
+  mostrarMensagemLogin(textoSemSupabase());
 }
 
 async function handleLoginSubmit(){
@@ -1607,18 +1644,172 @@ async function enviarChat(socios, texto){
   showToast('Mensagem entregue no chat' + (avisados ? '' : ' (sem aviso no telemóvel)'));
   return true;
 }
-async function carregarRespostas(){
-  const box = document.getElementById('respostasList');
-  if(!sb || !GYM_ID){ box.innerHTML = ''; return; }
-  const { data } = await sb.from('mensagens').select('slug, texto, criado').eq('gym_id', String(GYM_ID)).eq('de', 'socio').order('criado', { ascending: false }).limit(30);
-  box.innerHTML = (data || []).map(m => {
-    const socio = DATA.socios.find(x => (x.slug || x.id) === m.slug);
-    return `<div class="member-row"><div class="member-info">
-      <div class="member-name">${escapeHtml(socio ? socio.nome : m.slug)}</div>
-      <div class="member-meta">${formatarData(m.criado.slice(0,10))} · ${escapeHtml(m.texto)}</div></div>
-      ${socio ? `<button class="btn-secondary" onclick="openMensagemModal('${socio.id}')">Responder</button>` : ''}</div>`;
-  }).join('') || '<div class="empty-state">Ainda não há respostas.</div>';
+/* ============================================
+   CONVERSAS — chat com os sócios (histórico completo + não lidas)
+   ============================================
+   "Lida" guarda-se neste aparelho (localStorage). Na primeira vez só
+   contam como novas as mensagens que chegarem a partir de agora.
+*/
+let CONVERSAS = {};          // slug -> mensagens por ordem cronológica
+let CONVERSAS_ORDEM = [];    // slugs, da conversa mais recente para a mais antiga
+let CHAT_SLUG_ABERTO = null;
+let _chatCarregadoEm = 0;
+let _chatTimer = null;
+
+function chaveChatLido(){ return 'ringue_chat_lido_' + GYM_ID; }
+function lerChatLidos(){
+  try{
+    const raw = localStorage.getItem(chaveChatLido());
+    if(raw) return JSON.parse(raw) || {};
+  }catch(e){ console.error(e); }
+  const base = { __base: new Date().toISOString() };   // primeira vez neste aparelho
+  guardarChatLidos(base);
+  return base;
 }
+function guardarChatLidos(m){
+  try{ localStorage.setItem(chaveChatLido(), JSON.stringify(m)); }catch(e){ console.error(e); }
+}
+function tempoMsg(m){ return Date.parse(m.criado) || 0; }
+function naoLidasSlug(slug, lidos){
+  const ref = Date.parse(lidos[slug] || lidos.__base) || 0;
+  return (CONVERSAS[slug] || []).filter(m => m.de === 'socio' && tempoMsg(m) > ref).length;
+}
+function totalNaoLidas(){
+  const lidos = lerChatLidos();
+  return CONVERSAS_ORDEM.reduce((t, slug) => t + naoLidasSlug(slug, lidos), 0);
+}
+function atualizarBadgeMsgs(){
+  const n = (sb && GYM_ID) ? totalNaoLidas() : 0;
+  document.querySelectorAll('.badge-msgs').forEach(el => {
+    el.textContent = n > 99 ? '99+' : String(n);
+    el.style.display = n > 0 ? 'inline-block' : 'none';
+  });
+}
+function nomeConversa(slug){
+  const s = DATA.socios.find(x => (x.slug || x.id) === slug);
+  return s ? s.nome : slug;
+}
+function horaMsg(iso){
+  const d = new Date(iso);
+  if(isNaN(d)) return '';
+  return d.toLocaleString('pt-PT', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' });
+}
+
+async function carregarConversas(forcar){
+  if(!sb || !GYM_ID){ CONVERSAS = {}; CONVERSAS_ORDEM = []; renderConversas(); return; }
+  if(!forcar && Date.now() - _chatCarregadoEm < 8000){ renderConversas(); return; }
+  _chatCarregadoEm = Date.now();
+  const { data, error } = await sb.from('mensagens')
+    .select('slug, de, texto, criado')
+    .eq('gym_id', String(GYM_ID))
+    .order('criado', { ascending: false })
+    .limit(500);
+  if(error){ console.error('Conversas', error); return; }
+  const por = {};
+  (data || []).slice().reverse().forEach(m => { (por[m.slug] = por[m.slug] || []).push(m); });
+  CONVERSAS = por;
+  CONVERSAS_ORDEM = Object.keys(por).sort((a, b) => {
+    const x = por[a], y = por[b];
+    return tempoMsg(y[y.length - 1]) - tempoMsg(x[x.length - 1]);
+  });
+  renderConversas();
+  if(CHAT_SLUG_ABERTO) renderThreadChat();
+}
+function renderConversas(){
+  const box = document.getElementById('respostasList');
+  if(box){
+    const lidos = lerChatLidos();
+    box.innerHTML = CONVERSAS_ORDEM.map((slug, i) => {
+      const msgs = CONVERSAS[slug];
+      const ult = msgs[msgs.length - 1];
+      const nao = naoLidasSlug(slug, lidos);
+      const nome = nomeConversa(slug);
+      return `<div class="member-row conversa-row ${nao ? 'nao-lida' : ''}" onclick="abrirChatIdx(${i})">
+        <div class="avatar">${escapeHtml(iniciais(nome))}</div>
+        <div class="member-info">
+          <div class="member-name">${escapeHtml(nome)}</div>
+          <div class="member-meta" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${ult.de === 'ginasio' ? 'Tu: ' : ''}${escapeHtml(ult.texto)}</div>
+        </div>
+        <div style="text-align:right; flex-shrink:0;">
+          <div class="member-meta">${formatarData(String(ult.criado).slice(0,10))}</div>
+          ${nao ? `<span class="tag warn" style="margin-top:4px; display:inline-block;">${nao} nova${nao === 1 ? '' : 's'}</span>` : ''}
+        </div>
+      </div>`;
+    }).join('') || '<div class="empty-state">Ainda não há conversas.</div>';
+  }
+  atualizarBadgeMsgs();
+}
+function abrirChatIdx(i){
+  const slug = CONVERSAS_ORDEM[i];
+  if(slug === undefined) return;
+  CHAT_SLUG_ABERTO = slug;
+  document.getElementById('chatGestorNome').textContent = nomeConversa(slug);
+  document.getElementById('chatGestorTexto').value = '';
+  renderThreadChat();
+  openModal('modalChat');
+  const lista = document.getElementById('chatGestorLista');
+  lista.scrollTop = lista.scrollHeight;
+}
+function fecharChat(){
+  CHAT_SLUG_ABERTO = null;
+  closeModal('modalChat');
+  renderConversas();
+}
+function renderThreadChat(){
+  const slug = CHAT_SLUG_ABERTO;
+  if(!slug) return;
+  const msgs = CONVERSAS[slug] || [];
+  const lista = document.getElementById('chatGestorLista');
+  const colado = lista.scrollHeight - lista.scrollTop - lista.clientHeight < 60;
+  lista.innerHTML = msgs.map(m => {
+    const minha = m.de === 'ginasio';
+    return `<div style="display:flex; justify-content:${minha ? 'flex-end' : 'flex-start'}; margin:6px 0;">
+      <div class="chat-bolha ${minha ? 'minha' : ''}">${escapeHtml(m.texto)}<div class="chat-hora">${escapeHtml(horaMsg(m.criado))}</div></div>
+    </div>`;
+  }).join('') || '<div class="empty-state">Ainda não há mensagens.</div>';
+  if(colado) lista.scrollTop = lista.scrollHeight;
+  // conversa aberta = lida
+  if(msgs.length){
+    const lidos = lerChatLidos();
+    lidos[slug] = new Date(Math.max(...msgs.map(tempoMsg))).toISOString();
+    guardarChatLidos(lidos);
+    atualizarBadgeMsgs();
+  }
+}
+async function enviarChatThread(){
+  const campo = document.getElementById('chatGestorTexto');
+  const texto = campo.value.trim();
+  if(!texto || !CHAT_SLUG_ABERTO) return;
+  const socio = DATA.socios.find(x => (x.slug || x.id) === CHAT_SLUG_ABERTO);
+  if(!socio){ showToast('Este sócio já não existe', true); return; }
+  const btn = document.getElementById('chatGestorEnviar');
+  btn.disabled = true;
+  try{
+    const ok = await enviarChat([socio], texto);
+    if(ok){
+      campo.value = '';
+      await carregarConversas(true);
+      const lista = document.getElementById('chatGestorLista');
+      lista.scrollTop = lista.scrollHeight;
+    }
+  } finally {
+    btn.disabled = false;
+  }
+}
+function iniciarPollingChat(){
+  clearInterval(_chatTimer);
+  _chatTimer = setInterval(() => {
+    if(CURRENT_USER && GYM_ID && !document.hidden) carregarConversas(true);
+  }, 20000);
+}
+function pararPollingChat(){
+  clearInterval(_chatTimer);
+  _chatTimer = null;
+  CONVERSAS = {}; CONVERSAS_ORDEM = []; CHAT_SLUG_ABERTO = null;
+  atualizarBadgeMsgs();
+}
+document.addEventListener('visibilitychange', () => { if(!document.hidden && CURRENT_USER && GYM_ID) carregarConversas(true); });
+
 async function enviarPush(socios, texto, silencioso){
   if(!sb){ avisoNaoConfigurado(); return; }
   const { data, error } = await sb.functions.invoke('dynamic-processor', {
@@ -1669,6 +1860,7 @@ async function iniciarSessao(user){
   await loadData();
   await carregarPinsPT();
   renderAll();
+  iniciarPollingChat();
   atualizarUserBadge();
   showView('manager', document.querySelector('.proto-switch button:nth-child(2)'));
   if(DADOS_NOVOS) oferecerMigracaoLocal();
@@ -1702,6 +1894,7 @@ async function handleLogout(){
   if(!confirm('Terminar sessão?')) return;
   try{ if(_pending) await flushSave(); }catch(e){}
   try{ await sb.auth.signOut(); }catch(e){ console.error(e); }
+  pararPollingChat();
   CURRENT_USER = null; USER_ID = null; GYM_ID = null; PT_PINS = []; VERSAO_NUVEM = null; _conflito = false;
   DATA = defaultData();
   aplicarMarcaGerente();
@@ -1735,12 +1928,23 @@ function slugify(nome){
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 }
+// Token aleatório criptográfico: 16 caracteres de um alfabeto de 32 = 80 bits (impossível de adivinhar).
+// O link do sócio funciona como a "chave" do portal, por isso não pode ser previsível.
+function tokenAleatorio(n){
+  const alfabeto = 'abcdefghijkmnpqrstuvwxyz23456789'; // 32 símbolos, sem 0/o/1/l; 256 é múltiplo de 32 → sem enviesamento
+  const bytes = new Uint8Array(n);
+  if(window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+  else for(let i = 0; i < n; i++) bytes[i] = Math.floor(Math.random() * 256);
+  let t = '';
+  for(let i = 0; i < n; i++) t += alfabeto[bytes[i] & 31];
+  return t;
+}
 function gerarSlugUnico(nome, socios, idAtual){
   const base = (slugify(nome) || 'socio').slice(0, 30).replace(/-+$/, '') || 'socio';
-  let slug = base + '-' + Math.random().toString(36).slice(2,6);
+  let slug = base + '-' + tokenAleatorio(16);
   const existe = s => s.slug === slug && s.id !== idAtual;
   while(socios.some(existe)){
-    slug = base + '-' + Math.random().toString(36).slice(2,6);
+    slug = base + '-' + tokenAleatorio(16);
   }
   return slug;
 }
@@ -1916,6 +2120,11 @@ async function verificarVersaoNuvem(){
 document.addEventListener('visibilitychange', () => { if(!document.hidden) verificarVersaoNuvem(); });
 window.addEventListener('focus', verificarVersaoNuvem);
 window.addEventListener('pagehide', () => { if(_pending) flushSave(); });
+window.addEventListener('offline', () => showToast('Sem ligação — as alterações ficam por guardar até voltar a rede'));
+window.addEventListener('online', () => {
+  showToast('Ligação restabelecida');
+  if(_pending) flushSave(); else verificarVersaoNuvem();
+});
 document.addEventListener('visibilitychange', () => { if(document.hidden && _pending) flushSave(); });
 
 function dbApagarRegistosSocio(socioId){
@@ -2773,7 +2982,43 @@ function abrirQrSocio(id){
   }
   document.getElementById('qrBtnWhats').style.display = numeroWhatsApp(s.contacto).length >= 9 ? '' : 'none';
   document.getElementById('qrBtnEmail').style.display = s.email ? '' : 'none';
+  document.getElementById('qrAvisoAntigo').style.display = slugAntigo(s) ? 'block' : 'none';
   openModal('modalQrSocio');
+}
+// Links criados antes desta versão: sufixo de 4 caracteres (ou sem slug) — fáceis de adivinhar
+function slugAntigo(s){
+  return !(s.slug && /-[a-z2-9]{16}$/.test(s.slug));
+}
+async function renovarLinkSocio(){
+  const s = socioDoQr(); if(!s) return;
+  if(!sb || !GYM_ID){ showToast('Sem ligação à nuvem'); return; }
+  if(!confirm('Renovar o link de ' + s.nome + '?\n\nO link e o QR antigos deixam de funcionar. As conversas e reservas mantêm-se. Vais ter de enviar o novo link ao sócio.')) return;
+  const btn = document.getElementById('qrBtnRenovar');
+  btn.disabled = true;
+  try{
+    await aguardarGravacao();                       // a nuvem tem de estar igual a este aparelho
+    if(_pending || _conflito){ showToast('Há alterações por guardar — tenta de novo daqui a pouco'); return; }
+    const novo = gerarSlugUnico(s.nome, DATA.socios, s.id);
+    const { data, error } = await sb.rpc('renovar_slug', { p_socio: s.id, p_novo: novo, p_versao: VERSAO_NUVEM });
+    if(error){
+      console.error(error);
+      const m = error.message || '';
+      showToast(m.includes('conflito') ? 'Os dados mudaram noutro aparelho — a atualizar, tenta de novo'
+              : (m.includes('schema cache') || m.includes('function')) ? 'Corre o supabase-renovar-link.sql no Supabase'
+              : 'Não foi possível renovar o link');
+      if(m.includes('conflito')){ await loadData(); renderAll(); }
+      return;
+    }
+    s.slug = novo;
+    VERSAO_NUVEM = data;                            // a função já gravou na nuvem
+    abrirQrSocio(s.id);                             // mostra o novo QR/link
+    showToast('Link renovado ✔ — envia o novo ao sócio');
+  }catch(e){
+    console.error(e);
+    showToast('Sem ligação — tenta de novo');
+  }finally{
+    btn.disabled = false;
+  }
 }
 function enviarQrWhatsApp(){
   const s = socioDoQr(); if(!s) return;
@@ -3690,7 +3935,7 @@ function processarMensalidades(){
    RENDER: COMUNICAÇÃO
    ============================================ */
 function renderComunicacao(){
-  carregarRespostas();
+  carregarConversas();
   const list = document.getElementById('comunicacaoList');
   const lista = [...DATA.mensagens].sort((a,b)=> b.data.localeCompare(a.data));
   document.getElementById('comunicacaoEmpty').style.display = lista.length ? 'none':'block';
@@ -4409,7 +4654,7 @@ function renderAll(){
     buscarMarca(PT_LINK.gymId).then(aplicarMarcaLogin);
     showView('login', null);
     alternarPapel('pt');
-    if(!sb) mostrarErroPT('A app ainda não está ligada ao Supabase.');
+    if(!sb) mostrarErroPT(textoSemSupabase());
     return;
   }
 

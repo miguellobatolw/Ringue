@@ -1,7 +1,37 @@
-// Service worker mínimo: torna a app instalável e guarda uma cópia para quando estiver sem rede.
-// Vai sempre à rede primeiro, por isso as atualizações do index.html aparecem logo.
-const CACHE = 'ringue-v1';
-self.addEventListener('install', () => self.skipWaiting());
+// Service worker do Ringue.
+// - Vai sempre à rede primeiro (ficheiros do próprio site), por isso as atualizações aparecem logo.
+// - Guarda uma cópia (só respostas válidas) para quando estiver sem rede.
+// - NOVO: guarda também a biblioteca do Supabase e as fontes (CDN), para a app arrancar sem rede.
+// - Notificações push com leitura segura (não falha se o conteúdo não for JSON).
+// Para forçar a limpeza do cache em todos os aparelhos, sobe o número de CACHE.
+const CACHE = 'ringue-v3';
+const BASE = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
+
+// Recursos externos de que a app precisa para arrancar (têm de coincidir com o index.html)
+const EXTERNOS_HOSTS = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
+const EXTERNOS_BASE = [
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js',
+  'https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap'
+];
+
+// Aceita respostas normais e "opacas" (scripts/CSS de outro domínio sem CORS)
+const guardavel = (res) => res && (res.ok || res.type === 'opaque');
+
+self.addEventListener('install', (e) => {
+  // Pré-guarda o essencial; se um ficheiro faltar (ex.: um ícone), não bloqueia a instalação.
+  e.waitUntil(
+    caches.open(CACHE)
+      .then(c => Promise.all([
+        ...BASE.map(u => c.add(u).catch(() => {})),
+        ...EXTERNOS_BASE.map(u =>
+          fetch(new Request(u, { mode: 'no-cors' }))
+            .then(r => guardavel(r) ? c.put(u, r) : null)
+            .catch(() => {}))
+      ]))
+      .then(() => self.skipWaiting())
+  );
+});
+
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
@@ -9,21 +39,75 @@ self.addEventListener('activate', (e) => {
       .then(() => self.clients.claim())
   );
 });
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return; // Supabase e CDNs: não mexer
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+
+  // CDN e fontes: da cache primeiro (são versões fixas), e atualiza em segundo plano
+  if (url.origin !== self.location.origin) {
+    if (!EXTERNOS_HOSTS.includes(url.hostname)) return; // Supabase (API) e o resto: não mexer
+    e.respondWith(
+      caches.match(req).then(emCache => {
+        const rede = fetch(req).then(res => {
+          if (guardavel(res)) {
+            const copia = res.clone();
+            caches.open(CACHE).then(c => c.put(req, copia)).catch(() => {});
+          }
+          return res;
+        });
+        if (emCache) { rede.catch(() => {}); return emCache; }
+        return rede;
+      })
+    );
+    return;
+  }
+
+  const navegacao = req.mode === 'navigate';
+  // Todas as aberturas da app (incluindo links de sócio com ?g=...&s=...) usam a mesma cópia './'
+  const chave = navegacao ? './' : req;
+
   e.respondWith(
     fetch(req)
-      .then(res => { const copia = res.clone(); caches.open(CACHE).then(c => c.put(req, copia)); return res; })
-      .catch(() => caches.match(req).then(r => r || caches.match('./')))
+      .then(res => {
+        if (res && res.ok) {                       // não guarda erros (404, 500...)
+          const copia = res.clone();
+          caches.open(CACHE).then(c => c.put(chave, copia)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() =>
+        caches.match(chave, { ignoreSearch: !navegacao ? false : true })
+          .then(r => r || (navegacao ? caches.match('./') : undefined))
+          .then(r => r || new Response('Sem ligação. Tenta de novo quando tiveres internet.', {
+            status: 503,
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+          }))
+      )
   );
 });
 
 self.addEventListener('push', (e) => {
-  const d = e.data ? e.data.json() : {};
-  e.waitUntil(self.registration.showNotification(d.titulo || 'Ringue', { body: d.texto || '', icon: 'icon-192.png' }));
+  let d = {};
+  if (e.data) {
+    try { d = e.data.json(); }
+    catch (_) { d = { texto: e.data.text() }; }   // texto simples também funciona
+  }
+  e.waitUntil(self.registration.showNotification(d.titulo || 'Ringue', {
+    body: d.texto || '',
+    icon: 'icon-192.png',
+    badge: 'icon-192.png',
+    tag: d.tag || undefined,
+    data: { url: d.url || './' }
+  }));
 });
+
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(l => l.length ? l[0].focus() : self.clients.openWindow('./')));
+  const url = (e.notification.data && e.notification.data.url) || './';
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      .then(l => l.length ? l[0].focus() : self.clients.openWindow(url))
+  );
 });
