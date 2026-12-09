@@ -849,6 +849,9 @@
         </div>
         <button class="btn-primary" onclick="openClasseModal()">+ Nova Aula</button>
       </div>
+      <div class="card" style="margin-bottom:12px;">
+        <label style="display:flex; gap:8px; align-items:center;"><input type="checkbox" id="avisarAulas" onchange="ligarAvisosAulas(this.checked)"> Lembrete 1 hora antes da aula e aviso quando abre uma vaga</label>
+      </div>
       <div class="card" style="padding:0;">
         <table class="data-table">
           <thead>
@@ -1038,6 +1041,14 @@
             <input type="checkbox" id="cfgMensalidadesAuto" style="width:auto;"> Gerar mensalidades automaticamente
           </label>
           <div style="font-size:12px; color:var(--muted); margin-top:6px; line-height:1.5;">Cria a cobrança de cada sócio (planos Mensal, Trimestral e Anual) e passa-a a "Em atraso" depois do vencimento. O preço padrão é multiplicado pelos meses do plano, a não ser que definas um valor na ficha do sócio.</div>
+        </div>
+        <div class="form-row">
+          <label class="form-label">Como os sócios pagam (aparece no portal do sócio)</label>
+          <input class="form-input" id="cfgPagMbway" placeholder="Número MB WAY (ex.: 912 345 678)" style="margin-bottom:8px;">
+          <input class="form-input" id="cfgPagIban" placeholder="IBAN (ex.: PT50 0000 0000 0000 0000 0000 0)" style="margin-bottom:8px;">
+          <input class="form-input" id="cfgPagTitular" placeholder="Titular da conta" style="margin-bottom:8px;">
+          <input class="form-input" id="cfgPagNota" placeholder="Nota (ex.: indica o teu nome na descrição)" maxlength="140">
+          <div style="font-size:12px; color:var(--muted); margin-top:6px; line-height:1.5;">Os sócios veem estes dados junto às mensalidades e podem avisar-te com "Já paguei". Deixa em branco o que não usares.</div>
         </div>
         <button class="btn-block" onclick="saveGinasioConfig()">Guardar definições</button>
       </div>
@@ -1469,6 +1480,9 @@
         </div>
       </div>
 
+      <div class="section-title">Mensalidades</div>
+      <div class="card" style="background:var(--panel);" id="clientPagamentos"><div class="empty-state">A carregar…</div></div>
+
       <div class="section-title">Reservar aulas</div>
       <div class="card" style="background:var(--panel);" id="clientAulas"></div>
 
@@ -1565,7 +1579,7 @@
    a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
    NUNCA coloques aqui a chave "service_role".
 */
-const APP_VERSION = '1.3.3'; // sobe a cada atualização entregue
+const APP_VERSION = '1.5.0'; // sobe a cada atualização entregue
 const SUPABASE_URL = 'https://domcnmaljzgunxzndwys.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_j-FGWfpfEiSoN4iMVwrR-w_BGOiNYbL';
 const SB_CONFIGURADO = SUPABASE_URL.indexOf('https://') === 0 && SUPABASE_ANON_KEY.length > 40;
@@ -1990,6 +2004,11 @@ async function enviarPush(socios, texto, silencioso){
   return data.enviadas;
 }
 // Os avisos de atraso saem do servidor (função dynamic-processor, no painel "enviar-push", uma vez por dia)
+function ligarAvisosAulas(ligado){
+  DATA.config.avisarAulas = ligado;
+  saveData();
+  showToast(ligado ? 'Lembretes de aulas ativados' : 'Lembretes de aulas desativados');
+}
 function ligarAvisos(ligado){
   DATA.config.avisarAtrasos = ligado;
   saveData();
@@ -2464,6 +2483,62 @@ async function enviarChatSocio(){
   carregarChat();
 }
 
+// Mensalidades do sócio: estado, como pagar e "Já paguei"
+let _pagPortal = null;
+function copiarTexto(t){
+  try{ navigator.clipboard.writeText(t).then(() => showToast('Copiado'), () => showToast('Não foi possível copiar')); }
+  catch(e){ showToast('Não foi possível copiar'); }
+}
+async function carregarPagamentosPortal(){
+  const box = document.getElementById('clientPagamentos');
+  if(!box || !sb || !CLIENT_CONTEXT) return;
+  const { data, error } = await sb.rpc('portal_pagamentos', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug });
+  if(error || !data){ console.error(error); box.innerHTML = '<div class="empty-state">Mensalidades indisponíveis.</div>'; return; }
+  _pagPortal = data;
+  const hoje = hojeISO();
+  const lista = (data.pagamentos || []).map(p => {
+    const estado = p.estado === 'pago' ? 'pago' : ((p.data || '') < hoje || p.estado === 'atraso') ? 'atraso' : 'pendente';
+    return Object.assign({}, p, { estado });
+  });
+  const pg = data.pagamento || {};
+  const temDados = pg.mbway || pg.iban;
+  const emFalta = lista.filter(p => p.estado !== 'pago');
+  let html = '';
+  if(emFalta.length && temDados){
+    html += '<div style="font-size:13px; line-height:1.6; margin-bottom:12px; padding:10px 12px; border-radius:10px; background:rgba(255,255,255,0.04);"><strong>Como pagar</strong>';
+    if(pg.mbway) html += `<div>MB WAY: <span class="mono">${escapeHtml(pg.mbway)}</span> <button class="btn-ghost" style="padding:2px 8px; font-size:12px;" onclick="copiarTexto(${escapeHtml(JSON.stringify(pg.mbway))})">Copiar</button></div>`;
+    if(pg.iban) html += `<div>IBAN: <span class="mono">${escapeHtml(pg.iban)}</span> <button class="btn-ghost" style="padding:2px 8px; font-size:12px;" onclick="copiarTexto(${escapeHtml(JSON.stringify(pg.iban))})">Copiar</button></div>`;
+    if(pg.titular) html += `<div style="color:var(--muted);">Titular: ${escapeHtml(pg.titular)}</div>`;
+    if(pg.nota) html += `<div style="color:var(--muted);">${escapeHtml(pg.nota)}</div>`;
+    html += '</div>';
+  }
+  html += lista.map(p => {
+    const tag = p.estado === 'pago' ? '<span class="tag ok">Pago</span>' : p.estado === 'atraso' ? '<span class="tag warn">Em atraso</span>' : '<span class="tag">Por pagar</span>';
+    let aviso = '';
+    if(p.estado !== 'pago'){
+      let enviado = false;
+      try{ enviado = localStorage.getItem('ringue_paguei_' + p.id) === '1'; }catch(e){}
+      aviso = enviado ? '<span style="font-size:12px; color:var(--muted);">Aviso enviado</span>'
+        : `<button class="btn-secondary" onclick="avisarPagamento(${escapeHtml(JSON.stringify(p.id))})">Já paguei</button>`;
+    }
+    return `<div class="member-row"><div class="member-info">
+        <div class="member-name">€${Number(p.valor || 0).toLocaleString('pt-PT')} ${tag}</div>
+        <div class="member-meta">${p.estado === 'pago' ? 'Pago em ' : 'Vence '}${formatarData(p.data)}</div>
+      </div>${aviso}</div>`;
+  }).join('');
+  box.innerHTML = html || '<div class="empty-state">Ainda não há mensalidades.</div>';
+}
+async function avisarPagamento(id){
+  const p = ((_pagPortal && _pagPortal.pagamentos) || []).find(x => x.id === id);
+  if(!p || !CLIENT_CONTEXT) return;
+  const texto = 'Já paguei a mensalidade de €' + Number(p.valor || 0).toLocaleString('pt-PT') + ' (vencimento ' + formatarData(p.data) + '). Podes confirmar?';
+  const { error } = await sb.rpc('portal_enviar_mensagem', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug, p_texto: texto });
+  if(error){ console.error(error); showToast('Não foi possível enviar o aviso', true); return; }
+  try{ localStorage.setItem('ringue_paguei_' + id, '1'); }catch(e){}
+  showToast('Aviso enviado ao ginásio');
+  carregarPagamentosPortal();
+  carregarChat();
+}
 // Reserva de aulas (próximos 7 dias)
 async function carregarAulasPortal(){
   const box = document.getElementById('clientAulas');
@@ -3918,6 +3993,7 @@ function renderClasseDias(selecionados){
   `).join('');
 }
 function renderHorarios(){
+  { const c = document.getElementById('avisarAulas'); if(c) c.checked = !!DATA.config.avisarAulas; }
   const tbody = document.getElementById('horariosTableBody');
   const lista = [...DATA.aulas].sort((a,b)=>a.hora.localeCompare(b.hora));
   document.getElementById('horariosEmpty').style.display = lista.length ? 'none':'block';
@@ -4457,6 +4533,11 @@ function renderGinasioConfig(){
   document.getElementById('cfgContacto').value = DATA.config.contacto || '';
   document.getElementById('cfgPreco').value = DATA.config.preco || '';
   document.getElementById('cfgMensalidadesAuto').checked = !!DATA.config.mensalidadesAuto;
+  const pg = DATA.config.pagamento || {};
+  document.getElementById('cfgPagMbway').value = pg.mbway || '';
+  document.getElementById('cfgPagIban').value = pg.iban || '';
+  document.getElementById('cfgPagTitular').value = pg.titular || '';
+  document.getElementById('cfgPagNota').value = pg.nota || '';
   renderTemaSwatches();
 }
 function saveGinasioConfig(){
@@ -4473,7 +4554,13 @@ function saveGinasioConfig(){
     morada: document.getElementById('cfgMorada').value.trim(),
     contacto: document.getElementById('cfgContacto').value.trim(),
     preco: Number(document.getElementById('cfgPreco').value)||0,
-    mensalidadesAuto: ligar
+    mensalidadesAuto: ligar,
+    pagamento: {
+      mbway: document.getElementById('cfgPagMbway').value.trim(),
+      iban: document.getElementById('cfgPagIban').value.trim(),
+      titular: document.getElementById('cfgPagTitular').value.trim(),
+      nota: document.getElementById('cfgPagNota').value.trim()
+    }
   });
   const antes = DATA.pagamentos.length;
   processarMensalidades();
@@ -5165,8 +5252,9 @@ function renderAll(){
     await initPortalCliente();
     document.getElementById('clientData').value = hojeISO();
     carregarAulasPortal();
+    carregarPagamentosPortal();
     carregarChat();
-    document.addEventListener('visibilitychange', () => { if(!document.hidden && CLIENT_CONTEXT) carregarChat(); });
+    document.addEventListener('visibilitychange', () => { if(!document.hidden && CLIENT_CONTEXT){ carregarChat(); carregarPagamentosPortal(); } });
     if(CLIENT_CONTEXT){
       localStorage.setItem('ringue_ultimo_socio', '?g=' + encodeURIComponent(CLIENT_CONTEXT.gymId) + '&s=' + encodeURIComponent(CLIENT_CONTEXT.slug));
       atualizarEstadoNotif();
