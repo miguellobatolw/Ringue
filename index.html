@@ -19,6 +19,9 @@
     --paper:#FAFAF6;
     --lime:#C6F135;
     --lime-dim:#9CBE28;
+    --lime-rgb:198,241,53;
+    --on-lime:#151513;
+    --red-rgb:232,92,74;
     --line:#26261F;
     --chalk-red:#E85C4A;
     --panel:#1F1F1A;
@@ -51,7 +54,7 @@
     padding:8px 16px; border-radius:100px; cursor:pointer;
     transition:all .2s;
   }
-  .proto-switch button.active{background:var(--lime); color:var(--ink);}
+  .proto-switch button.active{background:var(--lime); color:var(--on-lime);}
 
   .view{display:none;}
   .view.active{display:block;}
@@ -73,7 +76,7 @@
   .brand-mark{
     width:34px; height:34px; background:var(--lime); border-radius:8px;
     display:flex; align-items:center; justify-content:center;
-    font-family:'Bebas Neue'; font-size:20px; color:var(--ink);
+    font-family:'Bebas Neue'; font-size:20px; color:var(--on-lime);
   }
   .brand-name{font-family:'Bebas Neue'; font-size:22px; letter-spacing:0.03em;}
   .brand-sub{font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.1em; margin-top:-4px;}
@@ -100,7 +103,7 @@
     color:var(--muted); cursor:pointer; transition:all .15s;
   }
   .nav-item:hover{color:var(--white); background:var(--panel-2);}
-  .nav-item.active{color:var(--ink); background:var(--lime); font-weight:700;}
+  .nav-item.active{color:var(--on-lime); background:var(--lime); font-weight:700;}
   .nav-icon{width:16px; text-align:center; font-size:14px;}
 
   .main{flex:1; padding:28px 36px; max-width:1180px;}
@@ -108,7 +111,7 @@
   .page-title{font-family:'Bebas Neue'; font-size:36px; letter-spacing:0.02em;}
   .page-date{font-size:13px; color:var(--muted); margin-top:2px;}
   .btn-primary{
-    background:var(--lime); color:var(--ink); border:none;
+    background:var(--lime); color:var(--on-lime); border:none;
     padding:11px 20px; border-radius:8px; font-weight:700; font-size:13px;
     cursor:pointer; transition:transform .15s;
   }
@@ -158,8 +161,8 @@
     font-size:10px; padding:3px 8px; border-radius:100px; font-weight:700;
     text-transform:uppercase; letter-spacing:0.03em;
   }
-  .tag.warn{background:rgba(232,92,74,0.15); color:var(--chalk-red);}
-  .tag.ok{background:rgba(198,241,53,0.15); color:var(--lime);}
+  .tag.warn{background:rgba(var(--red-rgb),0.15); color:var(--chalk-red);}
+  .tag.ok{background:rgba(var(--lime-rgb),0.15); color:var(--lime);}
   .tag.neutral{background:var(--panel-2); color:var(--muted);}
   .dias-chips{display:flex; flex-wrap:wrap; gap:8px;}
   .dia-chip{cursor:pointer;}
@@ -168,7 +171,7 @@
     display:inline-block; padding:8px 12px; border-radius:100px; font-size:12px; font-weight:600;
     background:var(--ink); border:1px solid var(--line); color:var(--muted);
   }
-  .dia-chip input:checked + span{background:var(--lime); border-color:var(--lime); color:var(--ink);}
+  .dia-chip input:checked + span{background:var(--lime); border-color:var(--lime); color:var(--on-lime);}
   .socio-check-row{
     display:flex; align-items:center; gap:10px; padding:8px 0;
     border-bottom:1px solid var(--line); font-size:13px;
@@ -194,7 +197,7 @@
   }
   .client-plano-row:last-child{border-bottom:none;}
   .client-plano-num{
-    width:26px; height:26px; border-radius:50%; background:var(--lime); color:var(--ink);
+    width:26px; height:26px; border-radius:50%; background:var(--lime); color:var(--on-lime);
     display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12px; flex-shrink:0;
   }
 
@@ -222,7 +225,7 @@
   }
   .link-url{font-family:'JetBrains Mono'; font-size:12px; color:var(--lime); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
   .btn-copy{
-    background:var(--lime); color:var(--ink); border:none; padding:7px 14px;
+    background:var(--lime); color:var(--on-lime); border:none; padding:7px 14px;
     border-radius:6px; font-size:11px; font-weight:700; cursor:pointer; flex-shrink:0;
   }
 
@@ -239,7 +242,7 @@
   .client-gym-mark{
     width:44px; height:44px; background:var(--lime); border-radius:10px;
     display:flex; align-items:center; justify-content:center; margin:0 auto 14px;
-    font-family:'Bebas Neue'; font-size:26px; color:var(--ink);
+    font-family:'Bebas Neue'; font-size:26px; color:var(--on-lime);
   }
   .client-greeting{font-family:'Bebas Neue'; font-size:32px; letter-spacing:0.02em;}
   .client-sub{font-size:13px; color:var(--muted); margin-top:4px;}
@@ -278,7 +281,7 @@
   .log-detail{font-size:12px; color:var(--muted); margin-top:2px;}
   .log-badge{
     display:inline-block; font-size:10px; font-weight:700; padding:2px 8px;
-    border-radius:100px; background:rgba(198,241,53,0.15); color:var(--lime);
+    border-radius:100px; background:rgba(var(--lime-rgb),0.15); color:var(--lime);
     margin-top:6px;
   }
 
@@ -293,7 +296,7 @@
   .form-input:focus{outline:none; border-color:var(--lime);}
   .form-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
   .btn-block{
-    width:100%; background:var(--lime); color:var(--ink); border:none;
+    width:100%; background:var(--lime); color:var(--on-lime); border:none;
     padding:15px; border-radius:10px; font-weight:800; font-size:14px;
     cursor:pointer; margin-top:6px; transition:transform .15s;
   }
@@ -341,7 +344,10 @@
       gap:3px; padding:6px 4px; color:var(--muted); font-size:9px; font-weight:600;
       text-transform:uppercase; letter-spacing:0.03em; cursor:pointer; border-radius:8px;
     }
-    .bottom-nav-item .nav-icon{font-size:17px; width:auto;}
+    .bottom-nav-item{justify-content:flex-start; white-space:nowrap; line-height:1;}
+    .bottom-nav-item .nav-icon{font-size:17px; width:auto; height:20px; line-height:20px; display:flex; align-items:center; justify-content:center; font-family:'Inter',sans-serif;}
+    .bottom-nav{scrollbar-width:none; scroll-behavior:smooth; -webkit-overflow-scrolling:touch;}
+    .bottom-nav::-webkit-scrollbar{display:none;}
     .bottom-nav-item.active{color:var(--lime);}
 
     /* tables become stacked cards */
@@ -404,6 +410,23 @@
     padding:10px 16px; border-radius:8px; font-weight:600; font-size:13px; cursor:pointer;
   }
   .btn-ghost:hover{border-color:var(--lime); color:var(--lime);}
+  .btn-secondary{
+    background:var(--panel-2); border:1px solid var(--line); color:var(--white);
+    padding:10px 16px; border-radius:8px; font-weight:600; font-size:13px;
+    font-family:'Inter'; cursor:pointer; transition:all .15s;
+  }
+  .btn-secondary:hover{border-color:var(--lime); color:var(--lime);}
+  .btn-secondary:disabled{opacity:.5; cursor:default;}
+
+  /* seletor de cor da marca */
+  .tema-presets{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .tema-preset{display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:10px; border:2px solid var(--line); background:var(--panel-2); color:var(--white); font-size:12px; font-weight:600; cursor:pointer; text-align:left;}
+  .tema-preset.active{border-color:var(--lime);}
+  .tema-preset i{display:block; width:28px; height:28px; border-radius:50%; flex-shrink:0; border:3px solid; }
+  .tema-swatches{display:flex; flex-wrap:wrap; gap:12px;}
+  .tema-swatch{width:40px; height:40px; border-radius:50%; border:2px solid var(--line); cursor:pointer; padding:0;}
+  .tema-swatch.active{border-color:var(--white); box-shadow:0 0 0 2px var(--ink), 0 0 0 4px var(--white);}
+  .tema-color-input{width:46px; height:40px; padding:0; border:1px solid var(--line); border-radius:8px; background:var(--ink); cursor:pointer;}
   .btn-danger{
     background:transparent; border:1px solid var(--chalk-red); color:var(--chalk-red);
     padding:6px 10px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;
@@ -462,11 +485,12 @@
 
   .toast{
     position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px);
-    background:var(--lime); color:var(--ink); padding:12px 22px; border-radius:100px;
+    background:var(--lime); color:var(--on-lime); padding:12px 22px; border-radius:100px;
     font-weight:700; font-size:13px; z-index:2000; opacity:0; pointer-events:none;
     transition:all .25s;
   }
   .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  .toast.erro{background:var(--chalk-red); color:#fff; max-width:calc(100vw - 32px); border-radius:16px; line-height:1.35; text-align:center;}
 
   .msg-log{
     display:flex; gap:12px; padding:14px 0; border-bottom:1px solid var(--line);
@@ -497,7 +521,7 @@
   .login-mark{
     width:52px; height:52px; background:var(--lime); border-radius:12px;
     display:flex; align-items:center; justify-content:center; margin:0 auto 16px;
-    font-family:'Bebas Neue'; font-size:30px; color:var(--ink);
+    font-family:'Bebas Neue'; font-size:30px; color:var(--on-lime);
   }
   .login-title{font-family:'Bebas Neue'; font-size:34px; letter-spacing:0.02em;}
   .login-sub{font-size:13px; color:var(--muted); margin-top:4px;}
@@ -541,7 +565,7 @@
   }
   .login-forgot:hover{color:var(--lime);}
   .login-error{
-    background:rgba(232,92,74,0.12); border:1px solid var(--chalk-red); color:var(--chalk-red);
+    background:rgba(var(--red-rgb),0.12); border:1px solid var(--chalk-red); color:var(--chalk-red);
     font-size:12px; padding:10px 12px; border-radius:8px; margin-top:12px;
   }
 
@@ -550,7 +574,7 @@
   }
   .login-footer a{color:var(--lime); text-decoration:none; font-weight:600;}
   .proto-switch{display:none !important;}
-  .login-error.info{background:rgba(198,241,53,0.12); color:var(--lime);}
+  .login-error.info{background:rgba(var(--lime-rgb),0.12); color:var(--lime);}
 
   /* abas Gerente / PT no login */
   .login-roles{
@@ -563,14 +587,6 @@
     font-family:'Inter'; transition:all .15s;
   }
   .login-roles button.active{background:var(--panel-2); color:var(--white);}
-  .login-roles button').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
-  const submit = document.getElementById('authSubmit');
-  const forgot = document.getElementById('forgotLink');
-  if(mode === 'criar'){
-    submit.textContent = 'Criar conta';
-    forgot.style.display = 'none';
-  }
 
   /* barra com a conta (só no telemóvel, onde a barra lateral não aparece) */
   .mobile-topbar{display:none;}
@@ -612,8 +628,6 @@
     </div>
 
     <div class="login-card">
-      <button class="btn-google" onclick="handleGoogleLogin(true)">Sou sócio: entrar com Google</button>
-      <div class="login-divider">ginásio</div>
       <div class="login-roles">
         <button class="active" data-role="gerente" onclick="alternarPapel('gerente')">Gerente</button>
         <button data-role="pt" onclick="alternarPapel('pt')">PT</button>
@@ -665,7 +679,7 @@
     </div>
 
     <div class="login-footer">
-      És um sócio à procura do teu link de evolução? <a href="#" onclick="showView('client', document.querySelector('.proto-switch button:nth-child(3)')); return false;">Pede ao teu ginásio</a>
+      És sócio? <a href="#" onclick="handleGoogleLogin(true); return false;">Entrar com Google</a> · Sem link? <a href="#" onclick="showView('client', document.querySelector('.proto-switch button:nth-child(3)')); return false;">Pede ao teu ginásio</a>
     </div>
   </div>
 </div>
@@ -977,6 +991,17 @@
             <input type="file" id="cfgLogoFile" accept="image/*" style="display:none;" onchange="escolherLogo(event)">
           </div>
           <div style="font-size:12px; color:var(--muted); margin-top:8px; line-height:1.5;">De preferência uma imagem quadrada. Os teus sócios veem o nome e o logo do teu ginásio, com a indicação "Powered by Ringue".</div>
+        </div>
+        <div class="form-row">
+          <label class="form-label">Estilos prontos</label>
+          <div class="tema-presets" id="temaPresets"></div>
+          <label class="form-label" style="margin-top:16px;">Cor da marca</label>
+          <div class="tema-swatches" id="temaSwatches"></div>
+          <div style="display:flex; align-items:center; gap:10px; margin-top:12px;">
+            <input type="color" class="tema-color-input" id="temaCorLivre" value="#c6f135" oninput="previsualizarTema(this.value)" onchange="escolherTemaLivre(this.value)" aria-label="Escolher outra cor">
+            <span style="font-size:12px; color:var(--muted);">Ou escolhe qualquer cor</span>
+          </div>
+          <div style="font-size:12px; color:var(--muted); margin-top:8px; line-height:1.5;">Aplica-se ao painel, ao portal dos sócios e à área do PT.</div>
         </div>
         <div class="form-row">
           <label class="form-label">Nome do ginásio</label>
@@ -1440,6 +1465,7 @@
    a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
    NUNCA coloques aqui a chave "service_role".
 */
+const APP_VERSION = '1.2.0'; // sobe a cada atualização entregue
 const SUPABASE_URL = 'https://domcnmaljzgunxzndwys.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_j-FGWfpfEiSoN4iMVwrR-w_BGOiNYbL';
 const SB_CONFIGURADO = SUPABASE_URL.indexOf('https://') === 0 && SUPABASE_ANON_KEY.length > 40;
@@ -1569,11 +1595,17 @@ async function ativarNotificacoes(gestor){
 }
 // Chat interno: grava a mensagem na conversa de cada sócio e avisa por notificação
 async function enviarChat(socios, texto){
-  if(!sb || !GYM_ID){ avisoNaoConfigurado(); return; }
+  if(!sb || !GYM_ID){ avisoNaoConfigurado(); return false; }
   const { error } = await sb.from('mensagens').insert(socios.map(s => ({ gym_id: String(GYM_ID), slug: s.slug || s.id, de: 'ginasio', texto })));
-  if(error){ console.error(error); showToast('Falhou o envio da mensagem'); return; }
+  if(error){
+    console.error('Chat: falhou o insert em "mensagens"', error);
+    // Mostra o código/motivo reais (ex.: 42501 = falta regra RLS; PGRST205 = tabela em falta)
+    showToast('Falhou o envio: ' + (error.code ? error.code + ' · ' : '') + (error.message || 'erro desconhecido'), true);
+    return false;
+  }
   const avisados = await enviarPush(socios, texto, true);
   showToast('Mensagem entregue no chat' + (avisados ? '' : ' (sem aviso no telemóvel)'));
+  return true;
 }
 async function carregarRespostas(){
   const box = document.getElementById('respostasList');
@@ -1908,11 +1940,14 @@ async function oferecerMigracaoLocal(){
   }
 }
 
-function showToast(msg){
+let _toastTimer = null;
+function showToast(msg, erro){
   const t = document.getElementById('toast');
   t.textContent = msg;
+  t.classList.toggle('erro', !!erro);
   t.classList.add('show');
-  setTimeout(()=> t.classList.remove('show'), 2200);
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(()=> t.classList.remove('show'), erro ? 6000 : 2200);
 }
 
 /* ============================================
@@ -1960,6 +1995,7 @@ async function initPortalCliente(){
     try{
       const [res, marca] = await Promise.all([ sb.rpc('portal_get', { p_gym: gymId, p_slug: slug }), buscarMarca(gymId) ]);
       const { data, error } = res;
+      aplicarTema(marca && marca.cor, marca && marca.fundo);
       if(error){ console.error(error); }
       else if(data){
         CLIENT_CONTEXT = {
@@ -1994,8 +2030,8 @@ function graficoPeso(pesos){
   const min = Math.min(...v), amp = (Math.max(...v) - min) || 1;
   const pontos = v.map((n,i) => [10 + i * 300 / (v.length - 1), 100 - (n - min) / amp * 80]);
   return `<svg viewBox="0 0 320 120" style="width:100%; display:block;" role="img" aria-label="Evolução do peso">
-      <polyline fill="none" stroke="#c8f135" stroke-width="3" points="${pontos.map(q => q.join(',')).join(' ')}"/>
-      ${pontos.map(q => `<circle cx="${q[0]}" cy="${q[1]}" r="4" fill="#c8f135"/>`).join('')}
+      <polyline fill="none" style="stroke:var(--lime)" stroke-width="3" points="${pontos.map(q => q.join(',')).join(' ')}"/>
+      ${pontos.map(q => `<circle cx="${q[0]}" cy="${q[1]}" r="4" style="fill:var(--lime)"/>`).join('')}
     </svg>
     <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted);">
       <span>${formatarData(ult[0].data)}: ${v[0]} kg</span>
@@ -2008,7 +2044,7 @@ async function carregarChat(){
   const { data } = await sb.rpc('portal_mensagens', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug });
   const lista = document.getElementById('chatLista');
   lista.innerHTML = (data || []).map(m => `<div style="display:flex; justify-content:${m.de === 'socio' ? 'flex-end' : 'flex-start'}; margin:6px 0;">
-      <div style="max-width:80%; padding:8px 12px; border-radius:12px; background:${m.de === 'socio' ? '#c8f135' : 'var(--panel)'}; color:${m.de === 'socio' ? '#141414' : 'inherit'};">${escapeHtml(m.texto)}</div></div>`).join('')
+      <div style="max-width:80%; padding:8px 12px; border-radius:12px; background:${m.de === 'socio' ? 'var(--lime)' : 'var(--panel)'}; color:${m.de === 'socio' ? 'var(--on-lime)' : 'inherit'};">${escapeHtml(m.texto)}</div></div>`).join('')
     || '<div class="empty-state">Ainda não há mensagens.</div>';
   lista.scrollTop = lista.scrollHeight;
 }
@@ -2305,6 +2341,8 @@ function showTabMobile(tabName, btn){
 }
 function syncBottomNav(tabName){
   document.querySelectorAll('.bottom-nav-item').forEach(n => n.classList.toggle('active', n.dataset.tab === tabName));
+  const ativo = document.querySelector('.bottom-nav-item.active');
+  if(ativo && ativo.scrollIntoView) ativo.scrollIntoView({ inline:'center', block:'nearest' });
 }
 
 function closeModal(id){ document.getElementById(id).classList.remove('active'); }
@@ -2324,7 +2362,7 @@ function graficoBarras(titulo, meses, valores, prefixo){
     meses.map((m,i) => `
       <div style="flex:1; min-width:0; text-align:center; font-size:11px;">
         <div>${prefixo}${valores[i].toLocaleString('pt-PT')}</div>
-        <div style="height:${Math.round(valores[i] / max * 80) + 2}px; background:#c8f135; border-radius:4px 4px 0 0; margin:4px 0;"></div>
+        <div style="height:${Math.round(valores[i] / max * 80) + 2}px; background:var(--lime); border-radius:4px 4px 0 0; margin:4px 0;"></div>
         <div style="color:var(--muted);">${nomeMes(m, { month:'short' })}</div>
       </div>`).join('') + '</div>';
 }
@@ -3720,20 +3758,23 @@ function saveMensagem(){
   const socioAlvo = destinoId ? DATA.socios.find(s=>s.id===destinoId) : null;
   const nomeDestino = socioAlvo ? socioAlvo.nome : 'Todos os sócios';
 
-  DATA.mensagens.push({
-    id: uid(),
-    destino: nomeDestino,
-    canal,
-    texto,
-    data: hojeISO()
-  });
-  saveData();
-  closeModal('modalMensagem');
-  renderAll();
-
+  const registo = { id: uid(), destino: nomeDestino, canal, texto, data: hojeISO() };
   const alvos = socioAlvo ? [socioAlvo] : DATA.socios;
-  if(canal === 'Chat da app') enviarChat(alvos, texto);
-  else if(canal === 'Email') enviarEmailSocios(alvos, texto);
+  closeModal('modalMensagem');
+
+  if(canal === 'Chat da app'){
+    // O chat só entra no histórico se for mesmo entregue (evita "enviadas" duplicadas quando falha)
+    enviarChat(alvos, texto).then(ok => {
+      if(ok){ DATA.mensagens.push(registo); saveData(); renderAll(); }
+      else { openMensagemModal(destinoId); document.getElementById('mensagemTexto').value = texto; } // reabre sem perder o texto
+    });
+    return;
+  }
+
+  DATA.mensagens.push(registo);
+  saveData();
+  renderAll();
+  if(canal === 'Email') enviarEmailSocios(alvos, texto);
   else if(socioAlvo){
     if(numeroWhatsApp(socioAlvo.contacto)) enviarMensagemSocio(canal, socioAlvo, texto);
     else showToast('Mensagem registada, mas o sócio não tem contacto');
@@ -3820,6 +3861,7 @@ function renderGinasioConfig(){
   document.getElementById('cfgContacto').value = DATA.config.contacto || '';
   document.getElementById('cfgPreco').value = DATA.config.preco || '';
   document.getElementById('cfgMensalidadesAuto').checked = !!DATA.config.mensalidadesAuto;
+  renderTemaSwatches();
 }
 function saveGinasioConfig(){
   const caixa = document.getElementById('cfgMensalidadesAuto');
@@ -4185,6 +4227,7 @@ function pintarMarca(el, logo, nome){
   }
 }
 function aplicarMarcaGerente(){
+  aplicarTema(DATA.config.cor, DATA.config.fundo);
   const nome = nomeMarca(DATA.config), logo = DATA.config.logo;
   document.getElementById('brandNome').textContent = nome || 'RINGUE';
   document.getElementById('brandSub').textContent = nome ? 'Powered by Ringue' : 'Gestão de ginásio';
@@ -4245,11 +4288,101 @@ let PT_MARCA = null;
 function aplicarMarcaLogin(m){
   PT_MARCA = m;
   if(!m || !m.nome) return;
+  aplicarTema(m.cor, m.fundo);
   pintarMarca(document.getElementById('loginMark'), m.logo, m.nome);
   document.getElementById('loginTitle').textContent = m.nome.toUpperCase();
   document.getElementById('loginSub').textContent = 'Powered by Ringue · Entra como PT';
   document.title = m.nome + ' · Ringue';
 }
+
+/* ============================================
+   COR DA MARCA (tema)
+   ============================================
+   O gerente escolhe a cor de destaque; guarda-se em config.cor.
+   O texto sobre a cor (preto ou branco) e a cor dos avisos são calculados.
+*/
+const COR_PADRAO = '#C6F135';
+const FUNDO_PADRAO = 'neutro';
+const FUNDOS = {
+  neutro: { nome:'Preto',      ink:'#151513', panel:'#1F1F1A', panel2:'#242420', line:'#26261F', muted:'#8C8C7F' },
+  azul:   { nome:'Azul noite', ink:'#0F1624', panel:'#172033', panel2:'#1C2740', line:'#243049', muted:'#8A94A8' },
+  vinho:  { nome:'Vinho',      ink:'#1A1214', panel:'#25191C', panel2:'#2B1D21', line:'#3A272C', muted:'#9A8589' }
+};
+const TEMAS = {
+  lima:     { nome:'Lima',     cor:'#C6F135' },
+  vermelho: { nome:'Vermelho', cor:'#E5484D' },
+  laranja:  { nome:'Laranja',  cor:'#FF7A1A' },
+  azul:     { nome:'Azul',     cor:'#3B9BFF' },
+  roxo:     { nome:'Roxo',     cor:'#A66BFF' },
+  rosa:     { nome:'Rosa',     cor:'#FF5FA2' }
+};
+// Estilos prontos: cor de destaque + fundo, num toque
+const ESTILOS = [
+  { nome:'Original',          cor:'#C6F135', fundo:'neutro' },
+  { nome:'Preto e vermelho',  cor:'#E5484D', fundo:'neutro' },
+  { nome:'Azul noite',        cor:'#3B9BFF', fundo:'azul'   },
+  { nome:'Vinho e rosa',      cor:'#FF5FA2', fundo:'vinho'  }
+];
+function corValida(c){ return typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c); }
+function hexParaRgb(h){ return [1,3,5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+function rgbParaHex(rgb){ return '#' + rgb.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join(''); }
+function luminancia(rgb){
+  const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]);
+}
+function aplicarTema(cor, fundo){
+  const c = corValida(cor) ? cor : COR_PADRAO;
+  const rgb = hexParaRgb(c);
+  const raiz = document.documentElement.style;
+  raiz.setProperty('--lime', c);
+  raiz.setProperty('--lime-dim', rgbParaHex(rgb.map(v => v * 0.8)));
+  raiz.setProperty('--lime-rgb', rgb.join(','));
+  raiz.setProperty('--on-lime', luminancia(rgb) > 0.4 ? '#151513' : '#FFFFFF');
+  // Se a cor de destaque for parecida com o vermelho, os avisos passam a âmbar para continuarem a distinguir-se
+  const parecidoVermelho = Math.hypot(rgb[0] - 232, rgb[1] - 92, rgb[2] - 74) < 120;
+  const aviso = parecidoVermelho ? [245, 165, 36] : [232, 92, 74];
+  raiz.setProperty('--chalk-red', rgbParaHex(aviso));
+  raiz.setProperty('--red-rgb', aviso.join(','));
+  // Fundo (só dos conjuntos conhecidos)
+  const f = FUNDOS[fundo] || FUNDOS[FUNDO_PADRAO];
+  raiz.setProperty('--ink', f.ink);
+  raiz.setProperty('--panel', f.panel);
+  raiz.setProperty('--panel-2', f.panel2);
+  raiz.setProperty('--line', f.line);
+  raiz.setProperty('--muted', f.muted);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if(meta) meta.setAttribute('content', f.ink);
+}
+function renderTemaSwatches(){
+  const box = document.getElementById('temaSwatches');
+  if(!box) return;
+  const atual = (corValida(DATA.config.cor) ? DATA.config.cor : COR_PADRAO).toLowerCase();
+  const fundoAtual = FUNDOS[DATA.config.fundo] ? DATA.config.fundo : FUNDO_PADRAO;
+  box.innerHTML = Object.keys(TEMAS).map(k => {
+    const t = TEMAS[k];
+    return `<button type="button" class="tema-swatch ${t.cor.toLowerCase() === atual ? 'active' : ''}" style="background:${t.cor}" title="${t.nome}" aria-label="${t.nome}" onclick="escolherTema('${k}')"></button>`;
+  }).join('');
+  const pre = document.getElementById('temaPresets');
+  if(pre) pre.innerHTML = ESTILOS.map((e, i) => {
+    const ativo = e.cor.toLowerCase() === atual && e.fundo === fundoAtual;
+    return `<button type="button" class="tema-preset ${ativo ? 'active' : ''}" onclick="escolherEstilo(${i})"><i style="background:${FUNDOS[e.fundo].ink}; border-color:${e.cor}"></i>${e.nome}</button>`;
+  }).join('');
+  const livre = document.getElementById('temaCorLivre');
+  if(livre) livre.value = atual;
+}
+function guardarTema(cor, fundo){
+  const novo = { cor };
+  if(fundo) novo.fundo = fundo;
+  DATA.config = Object.assign({}, DATA.config, novo);
+  aplicarTema(cor, DATA.config.fundo);
+  renderTemaSwatches();
+  saveData();
+  showToast('Estilo atualizado');
+}
+function escolherTema(k){ if(TEMAS[k]) guardarTema(TEMAS[k].cor); }
+function escolherEstilo(i){ const e = ESTILOS[i]; if(e) guardarTema(e.cor, e.fundo); }
+function escolherTemaLivre(c){ if(corValida(c)) guardarTema(c); }
+function previsualizarTema(c){ if(corValida(c)) aplicarTema(c, DATA.config.fundo); }
 
 function renderAll(){
   aplicarMarcaGerente();
