@@ -1931,21 +1931,9 @@ function ligarAvisos(ligado){
   saveData();
 }
 async function sairSocio(){
-  try{
-    const reg = await navigator.serviceWorker?.getRegistration();
-    const sub = await reg?.pushManager?.getSubscription();
-    let removido = false;
-    if(sub && sb && CLIENT_CONTEXT){
-      // Apaga só o registo deste sócio; a subscrição do telemóvel fica (o gestor pode usá-la)
-      const { error } = await sb.rpc('portal_push_remover', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug, p_endpoint: sub.endpoint });
-      removido = !error;
-    }
-    // Servidor ainda sem a função nova: comportamento antigo
-    if(sub && !removido) await sub.unsubscribe();
-  }catch(e){ console.error(e); }
+  // Sair NÃO desliga as notificações deste telemóvel: a subscrição e o registo no servidor ficam como estão
   localStorage.removeItem('ringue_link_socio');
   localStorage.removeItem('ringue_ultimo_socio');
-  localStorage.removeItem('ringue_push_socio');
   window.location.replace(window.location.pathname);
 }
 async function handleForgotPassword(){
@@ -2032,13 +2020,7 @@ if('serviceWorker' in navigator && (location.protocol === 'https:' || location.h
 async function handleLogout(){
   if(!confirm('Terminar sessão?')) return;
   try{ if(_pending) await flushSave(); }catch(e){}
-  // Este telemóvel deixa de receber os avisos do gestor (ao entrar de novo volta a ligar-se sozinho)
-  try{
-    const reg = await navigator.serviceWorker?.getRegistration();
-    const sub = await reg?.pushManager?.getSubscription();
-    if(sub) await sb.rpc('gestor_push_remover', { p_endpoint: sub.endpoint });
-  }catch(e){ console.error(e); }
-  try{ localStorage.removeItem('ringue_push_gestor'); }catch(e){}
+  // Terminar sessão NÃO desliga as notificações deste telemóvel (continuam registadas no servidor)
   try{ await sb.auth.signOut(); }catch(e){ console.error(e); }
   pararPollingChat();
   CURRENT_USER = null; USER_ID = null; GYM_ID = null; PT_PINS = []; VERSAO_NUVEM = null; _conflito = false;
