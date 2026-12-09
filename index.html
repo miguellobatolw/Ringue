@@ -1565,7 +1565,7 @@
    a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
    NUNCA coloques aqui a chave "service_role".
 */
-const APP_VERSION = '1.3.1'; // sobe a cada atualização entregue
+const APP_VERSION = '1.3.3'; // sobe a cada atualização entregue
 const SUPABASE_URL = 'https://domcnmaljzgunxzndwys.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_j-FGWfpfEiSoN4iMVwrR-w_BGOiNYbL';
 const SB_CONFIGURADO = SUPABASE_URL.indexOf('https://') === 0 && SUPABASE_ANON_KEY.length > 40;
@@ -1703,15 +1703,44 @@ async function subscreverPush(){
   if(Notification.permission !== 'granted' && await Notification.requestPermission() !== 'granted'){ showToast('Notificações não autorizadas'); return null; }
   return obterSubscricaoPush();
 }
+// Identifica a conta (gestor ou sócio) a que este aparelho está ligado: o botão só fica "ativo" para a conta certa
+function idContaPush(gestor){
+  if(gestor) return 'g:' + (USER_ID || '');
+  return 's:' + (CLIENT_CONTEXT ? CLIENT_CONTEXT.gymId + '/' + CLIENT_CONTEXT.slug : '');
+}
+// Guarda no service worker o que ele precisa para religar o sócio sozinho se o telemóvel renovar a subscrição (app fechada)
+async function guardarContextoPushSW(sub){
+  try{
+    if(!('caches' in window) || !CLIENT_CONTEXT) return;
+    const c = await caches.open('ringue-push-ctx');
+    await c.put('ctx', new Response(JSON.stringify({
+      tipo:'socio', gym: CLIENT_CONTEXT.gymId, slug: CLIENT_CONTEXT.slug,
+      url: '?g=' + encodeURIComponent(CLIENT_CONTEXT.gymId) + '&s=' + encodeURIComponent(CLIENT_CONTEXT.slug),
+      supaUrl: SUPABASE_URL, anon: SUPABASE_ANON_KEY, vapid: VAPID_PUBLICA
+    })));
+  }catch(e){ console.error('Contexto push', e); }
+}
 // Liga esta subscrição à conta no servidor e só então a marca como ativa neste aparelho
 async function registarPushNoServidor(sub, gestor){
   const { error } = gestor
     ? await sb.rpc('gestor_push', { p_sub: sub.toJSON() })
     : await sb.rpc('portal_push', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug, p_sub: sub.toJSON() });
   if(error) throw error;
-  try{ localStorage.setItem(gestor ? 'ringue_push_gestor' : 'ringue_push_socio', sub.endpoint); }catch(e){}
+  try{ localStorage.setItem(gestor ? 'ringue_push_gestor' : 'ringue_push_socio', sub.endpoint + '|' + idContaPush(gestor)); }catch(e){}
+  if(!gestor) guardarContextoPushSW(sub);
 }
-// Mostra no botão se este aparelho recebe mesmo notificações (subscrição criada E registada no servidor)
+// Tenta registar até 3 vezes (rede fraca ao abrir a app não pode "desligar" as notificações)
+async function registarPushComRetry(sub, gestor){
+  const esperas = [0, 1500, 4000];
+  let ultimo;
+  for(const ms of esperas){
+    if(ms) await new Promise(r => setTimeout(r, ms));
+    try{ await registarPushNoServidor(sub, gestor); return; }
+    catch(e){ ultimo = e; }
+  }
+  throw ultimo;
+}
+// Mostra no botão se este aparelho recebe mesmo notificações (subscrição criada E registada no servidor para esta conta)
 async function atualizarEstadoNotif(){
   let base = 'off', endpoint = null;
   try{
@@ -1724,35 +1753,52 @@ async function atualizarEstadoNotif(){
     }
   }catch(e){ console.error(e); }
   const lido = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
-  [['btnNotifGestor', '🔔 Avisos de respostas', 'ringue_push_gestor'], ['btnNotifSocio', '🔔 Ativar notificações', 'ringue_push_socio']].forEach(([id, texto, chave]) => {
+  [['btnNotifGestor', '🔔 Avisos de respostas', 'ringue_push_gestor', true], ['btnNotifSocio', '🔔 Ativar notificações', 'ringue_push_socio', false]].forEach(([id, texto, chave, gestor]) => {
     const b = document.getElementById(id);
     if(!b) return;
-    const ativo = !!endpoint && lido(chave) === endpoint;
+    const ativo = !!endpoint && lido(chave) === endpoint + '|' + idContaPush(gestor);
     b.textContent = ativo ? '🔔 Notificações ativas' : base === 'bloq' ? '🔕 Bloqueadas no telemóvel' : texto;
   });
 }
 async function ativarNotificacoes(gestor){
   if(!sb) return;
+  if(!gestor && !CLIENT_CONTEXT){ showToast('Abre o teu link de sócio para ativar as notificações'); return; }
   try{
     const sub = await subscreverPush();
     if(!sub) return;
-    await registarPushNoServidor(sub, !!gestor);
+    await registarPushComRetry(sub, !!gestor);
     showToast('Notificações ativadas');
   }catch(e){ console.error(e); showToast('Não foi possível ativar as notificações'); }
   finally{ atualizarEstadoNotif(); }
 }
 // Ao entrar (gestor ou sócio): se a licença já foi dada, volta a ligar este aparelho à conta, sem perguntar nada
-async function sincronizarPush(gestor){
+async function sincronizarPush(gestor, silencioso){
   try{
     if(!sb || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
     if(typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    if(!gestor && !CLIENT_CONTEXT) return;
+    if(gestor && !USER_ID) return;
     const sub = await obterSubscricaoPush();
-    await registarPushNoServidor(sub, !!gestor);
+    await registarPushComRetry(sub, !!gestor);
   }catch(e){
     console.error('Push', e);
-    showToast('Não foi possível religar as notificações. Toca no botão 🔔 para tentar de novo.', true);
+    if(!silencioso) showToast('Não foi possível religar as notificações. Toca no botão 🔔 para tentar de novo.', true);
   }
   finally{ atualizarEstadoNotif(); }
+}
+// Religa sozinho (sem avisos) quando a app volta ao primeiro plano, quando volta a rede,
+// ou quando o service worker diz que o telemóvel renovou a subscrição
+let _ultimoReligar = 0;
+function religarPushAtivo(forcar){
+  if(!forcar && Date.now() - _ultimoReligar < 30000) return;
+  _ultimoReligar = Date.now();
+  if(CLIENT_CONTEXT) sincronizarPush(false, true);
+  else if(USER_ID && CURRENT_USER) sincronizarPush(true, true);
+}
+document.addEventListener('visibilitychange', () => { if(!document.hidden) religarPushAtivo(); });
+window.addEventListener('online', () => religarPushAtivo(true));
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.addEventListener('message', (e) => { if(e.data && e.data.tipo === 'push-renovado') religarPushAtivo(true); });
 }
 // Chat interno: grava a mensagem na conversa de cada sócio e avisa por notificação
 async function enviarChat(socios, texto){
@@ -2006,6 +2052,7 @@ async function iniciarSessao(user){
   renderAll();
   iniciarPollingChat();
   sincronizarPush(true);
+  atualizarEstadoNotif();
   atualizarUserBadge();
   showView('manager', document.querySelector('.proto-switch button:nth-child(2)'));
   if(DADOS_NOVOS) oferecerMigracaoLocal();
@@ -2714,29 +2761,67 @@ async function abrirScannerQr(){
   }
 }
 /* SCANNER-QR-FIM */
+// Texto curto do erro do servidor (código · motivo), para se perceber o que falhou em vez de um aviso genérico
+function textoErroRpc(error){
+  return (error && error.code ? error.code + ' · ' : '') + ((error && error.message) || 'erro desconhecido').slice(0, 90);
+}
+function ehDuplicadoRpc(error){
+  const t = [error && error.message, error && error.details, error && error.hint].join(' ').toLowerCase();
+  return (error && error.code === '23505') || t.includes('checkin_duplicado') || t.includes('duplicate key') || t.includes('duplicad');
+}
+// Chama portal_add_registo; se falhar por falta de rede (sem código do servidor) tenta outra vez
+async function enviarRegistoPortal(reg){
+  const { gymId, slug } = CLIENT_CONTEXT;
+  let r;
+  for(let i = 0; i < 3; i++){
+    if(i) await new Promise(ok => setTimeout(ok, i * 1200));
+    r = await sb.rpc('portal_add_registo', { p_gym: gymId, p_slug: slug, p_registo: reg });
+    if(!r.error || r.error.code) break;   // com código = o servidor respondeu; não adianta repetir
+  }
+  return r;
+}
+let _checkinEmCurso = false;
 async function registarCheckinHoje(){
   if(!CLIENT_CONTEXT){ showToast('Link inválido'); return; }
-  const { dadosGinasio, socio, gymId, slug } = CLIENT_CONTEXT;
+  if(_checkinEmCurso) return;               // o QR pode ser lido várias vezes seguidas
+  const { dadosGinasio, socio } = CLIENT_CONTEXT;
   const hoje = hojeISO();
 
   const jaFeitoHoje = dadosGinasio.registosProgresso.some(r => r.socioId === socio.id && r.tipo === 'checkin' && r.data === hoje);
   if(jaFeitoHoje){ showToast('Já registaste o treino de hoje 💪'); return; }
 
-  const reg = { id: uid(), socioId: socio.id, tipo: 'checkin', data: hoje, foto: checkinFotoBase64 || null, nota: '' };
+  // Só envia os campos com valor (como o registo de peso, que funciona)
+  const reg = { id: uid(), socioId: socio.id, tipo: 'checkin', data: hoje, nota: '' };
+  if(checkinFotoBase64) reg.foto = checkinFotoBase64;
   const btn = document.getElementById('btnCheckinHoje');
-  btn.disabled = true;
-  const { error } = await sb.rpc('portal_add_registo', { p_gym: gymId, p_slug: slug, p_registo: reg });
-  if(error){
-    btn.disabled = false;
-    console.error(error);
-    const dup = (error.message || '').includes('checkin_duplicado');
-    showToast(dup ? 'Já registaste o treino de hoje 💪' : 'Erro ao guardar — tenta novamente');
-    return;
+  _checkinEmCurso = true;
+  if(btn) btn.disabled = true;
+  try{
+    const { error } = await enviarRegistoPortal(reg);
+    if(error){
+      console.error('Check-in', error);
+      if(ehDuplicadoRpc(error)){
+        // Já existe no servidor (outro aparelho ou leitura repetida): mostra como feito
+        dadosGinasio.registosProgresso.push({ id: reg.id, socioId: socio.id, tipo: 'checkin', data: hoje, nota: '', temFoto: false });
+        renderPortalCliente();
+        showToast('Já registaste o treino de hoje 💪');
+        return;
+      }
+      if(btn) btn.disabled = false;
+      showToast('Erro ao guardar (' + textoErroRpc(error) + ') — tenta novamente', true);
+      return;
+    }
+    dadosGinasio.registosProgresso.push(Object.assign({}, reg, { temFoto: !!reg.foto }));
+    removerFotoCheckin();
+    renderPortalCliente();
+    showToast('Treino de hoje registado! 💪');
+  }catch(e){
+    console.error('Check-in', e);
+    if(btn) btn.disabled = false;
+    showToast('Erro ao guardar — verifica a ligação e tenta novamente', true);
+  }finally{
+    _checkinEmCurso = false;
   }
-  dadosGinasio.registosProgresso.push(Object.assign({}, reg, { temFoto: !!reg.foto }));
-  removerFotoCheckin();
-  renderPortalCliente();
-  showToast('Treino de hoje registado! 💪');
 }
 
 async function logEntry(){
@@ -2753,10 +2838,10 @@ async function logEntry(){
     data: dataInput.value || hojeISO(),
     nota: notaInput.value.trim()
   };
-  const { error } = await sb.rpc('portal_add_registo', { p_gym: gymId, p_slug: slug, p_registo: reg });
+  const { error } = await enviarRegistoPortal(reg);
   if(error){
     console.error(error);
-    showToast('Erro ao guardar — tenta novamente');
+    showToast('Erro ao guardar (' + textoErroRpc(error) + ') — tenta novamente', true);
     return;
   }
   dadosGinasio.registosProgresso.push(reg);
@@ -2774,6 +2859,7 @@ function showTab(tabName, btn){
   syncBottomNav(tabName);
   window.scrollTo({top:0, behavior:'instant'});
   renderAll();
+  if(tabName === 'comunicacao') atualizarEstadoNotif();
 }
 function showTabMobile(tabName, btn){
   document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
@@ -2783,6 +2869,7 @@ function showTabMobile(tabName, btn){
   document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.tab === tabName));
   window.scrollTo({top:0, behavior:'instant'});
   renderAll();
+  if(tabName === 'comunicacao') atualizarEstadoNotif();
 }
 function syncBottomNav(tabName){
   document.querySelectorAll('.bottom-nav-item').forEach(n => n.classList.toggle('active', n.dataset.tab === tabName));
@@ -5068,6 +5155,13 @@ function renderAll(){
 
   if(params.has('s') || params.has('g')){
     // Link do sócio — abre direto no Portal Cliente, sem login
+    // O sócio usa sempre um cliente anónimo: se este telemóvel tiver uma sessão de gestor guardada,
+    // as chamadas do portal iriam como "gestor" e o servidor podia recusar o registo.
+    try{
+      if(SB_CONFIGURADO && window.supabase){
+        sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession:false, autoRefreshToken:false, detectSessionInUrl:false } });
+      }
+    }catch(e){ console.error('Cliente do portal', e); }
     await initPortalCliente();
     document.getElementById('clientData').value = hojeISO();
     carregarAulasPortal();
@@ -5075,6 +5169,7 @@ function renderAll(){
     document.addEventListener('visibilitychange', () => { if(!document.hidden && CLIENT_CONTEXT) carregarChat(); });
     if(CLIENT_CONTEXT){
       localStorage.setItem('ringue_ultimo_socio', '?g=' + encodeURIComponent(CLIENT_CONTEXT.gymId) + '&s=' + encodeURIComponent(CLIENT_CONTEXT.slug));
+      atualizarEstadoNotif();
       sincronizarPush(false);
       const aceite = pedirConsentimento();
       if(aceite && params.has('checkin')){

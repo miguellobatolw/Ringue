@@ -4,7 +4,8 @@
 // - NOVO: guarda também a biblioteca do Supabase e as fontes (CDN), para a app arrancar sem rede.
 // - Notificações push com leitura segura (não falha se o conteúdo não for JSON).
 // Para forçar a limpeza do cache em todos os aparelhos, sobe o número de CACHE.
-const CACHE = 'ringue-v4';
+const CACHE = 'ringue-v5';
+const CACHE_CTX = 'ringue-push-ctx'; // guarda os dados para religar as notificações com a app fechada
 const BASE = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 // Recursos externos de que a app precisa para arrancar (têm de coincidir com o index.html)
@@ -35,7 +36,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== CACHE_CTX).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -88,19 +89,62 @@ self.addEventListener('fetch', (e) => {
   );
 });
 
+async function lerContexto(){
+  try{
+    const c = await caches.open(CACHE_CTX);
+    const r = await c.match('ctx');
+    return r ? await r.json() : null;
+  }catch(_){ return null; }
+}
+function chaveParaBytes(b64){
+  const pad = '='.repeat((4 - b64.length % 4) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, c => c.charCodeAt(0));
+}
+
 self.addEventListener('push', (e) => {
-  let d = {};
-  if (e.data) {
-    try { d = e.data.json(); }
-    catch (_) { d = { texto: e.data.text() }; }   // texto simples também funciona
-  }
-  e.waitUntil(self.registration.showNotification(d.titulo || 'Ringue', {
-    body: d.texto || '',
-    icon: 'icon-192.png',
-    badge: 'icon-192.png',
-    tag: d.tag || undefined,
-    data: { url: d.url || './' }
-  }));
+  e.waitUntil((async () => {
+    let d = {};
+    if (e.data) {
+      try { d = e.data.json(); }
+      catch (_) { d = { texto: e.data.text() }; }   // texto simples também funciona
+    }
+    const ctx = await lerContexto();
+    // Sem link na notificação: o sócio abre direto o seu portal (conversa)
+    const url = d.url || (ctx && ctx.url) || './';
+    await self.registration.showNotification(d.titulo || d.title || 'Ringue', {
+      body: d.texto || d.body || '',
+      icon: 'icon-192.png',
+      badge: 'icon-192.png',
+      tag: d.tag || undefined,
+      renotify: !!d.tag,
+      data: { url }
+    });
+  })());
+});
+
+// O telemóvel renovou/invalidou a subscrição (acontece com a app fechada): cria outra e, no caso do sócio, regista-a logo
+self.addEventListener('pushsubscriptionchange', (e) => {
+  e.waitUntil((async () => {
+    const ctx = await lerContexto();
+    let sub = e.newSubscription || null;
+    if (!sub && ctx && ctx.vapid) {
+      try { sub = await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveParaBytes(ctx.vapid) }); }
+      catch (_) { sub = null; }
+    }
+    if (sub && ctx && ctx.tipo === 'socio' && ctx.supaUrl && ctx.anon) {
+      try {
+        await fetch(ctx.supaUrl + '/rest/v1/rpc/portal_push', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'apikey': ctx.anon },
+          body: JSON.stringify({ p_gym: ctx.gym, p_slug: ctx.slug, p_sub: sub.toJSON() })
+        });
+      } catch (_) { /* a app volta a registar quando for aberta */ }
+    }
+    // Se a app estiver aberta, manda religar já (gestor e sócio)
+    const l = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    l.forEach(c => c.postMessage({ tipo: 'push-renovado' }));
+  })());
 });
 
 self.addEventListener('notificationclick', (e) => {
