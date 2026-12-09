@@ -959,7 +959,7 @@
           <div class="page-date">Mensagens enviadas aos sócios</div>
         </div>
         <div style="display:flex; gap:8px;">
-          <button class="btn-secondary" onclick="ativarNotificacoes(true)">🔔 Avisos de respostas</button>
+          <button class="btn-secondary" id="btnNotifGestor" onclick="ativarNotificacoes(true)">🔔 Avisos de respostas</button>
           <button class="btn-primary" onclick="openMensagemModal()">+ Nova Mensagem</button>
         </div>
       </div>
@@ -1333,6 +1333,7 @@
       <button class="modal-close" onclick="closeModal('modalQrRececao')">✕</button></div>
     <div style="margin-bottom:14px;">Lê com a câmara para registar o treino de hoje.</div>
     <div id="qrRececaoImg" style="width:240px; max-width:100%; margin:0 auto; border-radius:12px; overflow:hidden; background:#fff;"></div>
+    <button class="btn-block" style="margin-top:16px;" onclick="imprimirQrRececao()">🖨️ Imprimir cartaz</button>
   </div>
 </div>
 
@@ -1444,7 +1445,7 @@
         <div class="empty-state" id="clientHistoricoEmpty" style="display:none;">Ainda não há registos. Regista o teu primeiro peso acima.</div>
       </div>
       <button class="btn-secondary" style="display:block; margin:20px auto 0;" onclick="sairSocio()">Sair</button>
-      <button class="btn-block" onclick="ativarNotificacoes()">🔔 Ativar notificações</button>
+      <button class="btn-block" id="btnNotifSocio" onclick="ativarNotificacoes()">🔔 Ativar notificações</button>
       <div class="powered-by">Powered by <strong>Ringue</strong></div>
     </div>
   </div>
@@ -1497,7 +1498,7 @@
    a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
    NUNCA coloques aqui a chave "service_role".
 */
-const APP_VERSION = '1.3.0'; // sobe a cada atualização entregue
+const APP_VERSION = '1.3.1'; // sobe a cada atualização entregue
 const SUPABASE_URL = 'https://domcnmaljzgunxzndwys.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_j-FGWfpfEiSoN4iMVwrR-w_BGOiNYbL';
 const SB_CONFIGURADO = SUPABASE_URL.indexOf('https://') === 0 && SUPABASE_ANON_KEY.length > 40;
@@ -1618,6 +1619,22 @@ async function subscreverPush(){
   const chave = Uint8Array.from(atob(VAPID_PUBLICA.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
   return reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:chave });
 }
+// Mostra no botão se este aparelho já recebe notificações
+async function atualizarEstadoNotif(){
+  let estado = 'off';
+  try{
+    if(typeof Notification === 'undefined' || !('PushManager' in window) || !('serviceWorker' in navigator)) estado = 'nd';
+    else if(Notification.permission === 'denied') estado = 'bloq';
+    else if(Notification.permission === 'granted'){
+      const reg = await navigator.serviceWorker.getRegistration();
+      if(await reg?.pushManager?.getSubscription()) estado = 'on';
+    }
+  }catch(e){ console.error(e); }
+  [['btnNotifGestor', '🔔 Avisos de respostas'], ['btnNotifSocio', '🔔 Ativar notificações']].forEach(([id, texto]) => {
+    const b = document.getElementById(id);
+    if(b) b.textContent = estado === 'on' ? '🔔 Notificações ativas' : estado === 'bloq' ? '🔕 Bloqueadas no telemóvel' : texto;
+  });
+}
 async function ativarNotificacoes(gestor){
   if(!sb) return;
   try{
@@ -1629,6 +1646,21 @@ async function ativarNotificacoes(gestor){
     if(error) throw error;
     showToast('Notificações ativadas');
   }catch(e){ console.error(e); showToast('Não foi possível ativar as notificações'); }
+  finally{ atualizarEstadoNotif(); }
+}
+// Ao entrar (gestor ou sócio): se a licença já foi dada, volta a ligar este aparelho à conta, sem perguntar nada
+async function sincronizarPush(gestor){
+  try{
+    if(!sb || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    if(typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    const sub = await subscreverPush();
+    if(!sub) return;
+    const { error } = gestor
+      ? await sb.rpc('gestor_push', { p_sub: sub.toJSON() })
+      : await sb.rpc('portal_push', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug, p_sub: sub.toJSON() });
+    if(error) console.error('Push', error);
+  }catch(e){ console.error('Push', e); }
+  finally{ atualizarEstadoNotif(); }
 }
 // Chat interno: grava a mensagem na conversa de cada sócio e avisa por notificação
 async function enviarChat(socios, texto){
@@ -1861,6 +1893,7 @@ async function iniciarSessao(user){
   await carregarPinsPT();
   renderAll();
   iniciarPollingChat();
+  sincronizarPush(true);
   atualizarUserBadge();
   showView('manager', document.querySelector('.proto-switch button:nth-child(2)'));
   if(DADOS_NOVOS) oferecerMigracaoLocal();
@@ -2105,7 +2138,11 @@ async function verificarVersaoNuvem(){
   _verificando = true;
   try{
     const { data, error } = await sb.from('gyms').select('updated_at').eq('id', GYM_ID).maybeSingle();
-    if(error || !data || data.updated_at === VERSAO_NUVEM) return;
+    if(error || !data) return;
+    if(data.updated_at === VERSAO_NUVEM){
+      if(processarMensalidades()){ saveData(); renderAll(); }
+      return;
+    }
     if(_saving || _pending || _conflito) return;
     await loadData();
     await carregarPinsPT();
@@ -2564,7 +2601,7 @@ function nomeMes(m, opcoes = { month:'long', year:'numeric' }){
   return new Date(m + '-01T00:00:00').toLocaleDateString('pt-PT', opcoes);
 }
 // Barras simples em CSS: um valor por mês
-function graficoBarras(titulo, meses, valores, prefixo){
+function graficoBarras(titulo, meses, valores, prefixo, rotulos){
   const max = Math.max(1, ...valores);
   return `<div class="card-title" style="margin-bottom:10px;">${titulo}</div>
     <div style="display:flex; gap:8px; align-items:flex-end; margin-bottom:18px;">` +
@@ -2572,7 +2609,7 @@ function graficoBarras(titulo, meses, valores, prefixo){
       <div style="flex:1; min-width:0; text-align:center; font-size:11px;">
         <div>${prefixo}${valores[i].toLocaleString('pt-PT')}</div>
         <div style="height:${Math.round(valores[i] / max * 80) + 2}px; background:var(--lime); border-radius:4px 4px 0 0; margin:4px 0;"></div>
-        <div style="color:var(--muted);">${nomeMes(m, { month:'short' })}</div>
+        <div style="color:var(--muted);">${rotulos ? rotulos[i] : nomeMes(m, { month:'short' })}</div>
       </div>`).join('') + '</div>';
 }
 function renderGraficos(){
@@ -2581,9 +2618,21 @@ function renderGraficos(){
     .filter(p => p.estado === 'pago' && p.data.startsWith(m))
     .reduce((t,p) => t + Number(p.valor || 0), 0));
   const novos = meses.map(m => DATA.socios.filter(s => (s.inscritoEm || '').startsWith(m)).length);
+  // Presenças por semana (8 semanas a começar à segunda): treinos únicos por sócio e dia
+  const hoje = hojeISO();
+  const segunda = somarDiasISO(hoje, -((new Date(hoje + 'T00:00:00').getDay() + 6) % 7));
+  const inicios = [-7,-6,-5,-4,-3,-2,-1,0].map(n => somarDiasISO(segunda, n * 7));
+  const vistos = new Set();
+  (DATA.presencas || []).forEach(pr => (pr.presentes || []).forEach(id => vistos.add(id + '|' + pr.data)));
+  (DATA.registosProgresso || []).filter(r => r.tipo === 'checkin').forEach(r => vistos.add(r.socioId + '|' + r.data));
+  const presencas = inicios.map(ini => {
+    const fim = somarDiasISO(ini, 7);
+    return Array.from(vistos).filter(k => { const d = k.split('|')[1]; return d >= ini && d < fim; }).length;
+  });
   document.getElementById('dashGraficos').innerHTML =
     graficoBarras('Receita (6 meses)', meses, receita, '€') +
-    graficoBarras('Novos sócios (6 meses)', meses, novos, '');
+    graficoBarras('Novos sócios (6 meses)', meses, novos, '') +
+    graficoBarras('Treinos por semana (8 semanas)', inicios, presencas, '', inicios.map(formatarData));
 }
 
 function renderDashboard(){
@@ -2624,7 +2673,7 @@ function renderDashboard(){
       <div class="avatar">${iniciais(s.nome)}</div>
       <div class="member-info">
         <div class="member-name">${escapeHtml(s.nome)}</div>
-        <div class="member-meta">${s.plano} · ${formatarData(s.ultimaVisita)}</div>
+        <div class="member-meta">${escapeHtml(s.plano)} · ${formatarData(s.ultimaVisita)}</div>
       </div>
       <span class="tag warn">${s.estado==='atraso'?'Atraso':'Em risco'}</span>
     </div>
@@ -2637,7 +2686,7 @@ function renderDashboard(){
       <div class="class-time">${c.hora}</div>
       <div class="class-info">
         <div class="class-name">${escapeHtml(c.nome)}</div>
-        <div class="class-meta">Instrutor: ${nomeInstrutor(c.instrutorId)}</div>
+        <div class="class-meta">Instrutor: ${escapeHtml(nomeInstrutor(c.instrutorId))}</div>
       </div>
       <div class="class-fill">${c.inscritos}/${c.vagas}${Number(c.inscritos)>=Number(c.vagas)?' · Lista de espera':''}</div>
       <button class="btn-icon-small" style="margin-left:10px;" onclick="abrirPresencas('${c.id}')">Presenças</button>
@@ -2966,6 +3015,20 @@ function abrirQrRececao(){
   document.getElementById('qrRececaoImg').innerHTML = qrSvg(link, 240);
   openModal('modalQrRececao');
 }
+// Cartaz A4 com o QR de check-in para afixar na receção
+function imprimirQrRececao(){
+  const link = window.location.origin + window.location.pathname + '?checkin=1';
+  let svg;
+  try{ svg = qrSvg(link, 600); }catch(e){ console.error(e); showToast('Não foi possível gerar o QR'); return; }
+  const nome = escapeHtml(DATA.config.nome || 'Ginásio');
+  const logo = DATA.config.logo ? `<img src="${escapeHtml(DATA.config.logo)}" style="max-height:90px; max-width:260px; margin-bottom:12px;">` : '';
+  const w = window.open('', '_blank');
+  if(!w){ showToast('Permite pop-ups para imprimir o cartaz'); return; }
+  w.document.write(`<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>Check-in — ${nome}</title><style>@page{size:A4; margin:15mm} body{font-family:Arial,Helvetica,sans-serif; text-align:center; color:#000; background:#fff; margin:0; padding:24px} h1{font-size:44px; margin:8px 0} p{font-size:24px; margin:8px 0 28px} .qr{width:440px; max-width:100%; margin:0 auto; border:6px solid #000; border-radius:12px; overflow:hidden}</style></head><body>${logo}<h1>${nome}</h1><p>Lê com a câmara do telemóvel para registar o treino de hoje</p><div class="qr">${svg}</div></body></html>`);
+  w.document.close();
+  w.focus();
+  setTimeout(() => { try{ w.print(); }catch(e){ console.error(e); } }, 500);
+}
 function abrirQrSocio(id){
   const s = DATA.socios.find(x => x.id === id);
   if(!s) return;
@@ -3114,6 +3177,7 @@ function gerarAlertas(){
       tipo:'pagamento-vencido',
       prioridade: 3,
       socioId: s.id,
+      pagamentoId: p.id,
       titulo: `${s.nome} — pagamento em atraso`,
       detalhe: `€${Number(p.valor||0).toLocaleString('pt-PT')} vencido há ${dias} dia${dias===1?'':'s'}`,
       mensagem: `Olá ${primeiroNome(s.nome)}! 👋 Vi que ainda temos a mensalidade de €${p.valor} pendente. Consegues regularizar quando for possível? Qualquer coisa é só dizeres 💪`
@@ -3190,6 +3254,7 @@ function renderAlertas(){
         <div class="member-meta">${escapeHtml(a.detalhe)}</div>
       </div>
       <span class="tag ${corTag[a.tipo]||'warn'}" style="margin-right:8px; white-space:nowrap;">${a.tipo==='pagamento-vencido'?'Pagamento':a.tipo==='inativo'?'Inativo':a.tipo==='faltas'?'Faltas':'Risco'}</span>
+      ${a.pagamentoId ? `<button class="btn-secondary" style="white-space:nowrap; margin-right:8px;" onclick="marcarPago('${a.pagamentoId}')">Marcar pago</button>` : ''}
       <button class="btn-secondary" style="white-space:nowrap;" onclick="contactarAlerta(${i})">WhatsApp</button>
     </div>`).join('')}
   `;
@@ -3575,7 +3640,7 @@ function renderHorarios(){
       <td class="mono">${c.hora}</td>
       <td data-label="Aula">${escapeHtml(c.nome)}</td>
       <td data-label="Dias">${resumoDias(diasDaAula(c))}</td>
-      <td data-label="Instrutor">${nomeInstrutor(c.instrutorId)}</td>
+      <td data-label="Instrutor">${escapeHtml(nomeInstrutor(c.instrutorId))}</td>
       <td data-label="Ocupação">${c.inscritos}/${c.vagas}${Number(c.inscritos)>=Number(c.vagas)?' <span class="tag warn">Cheia</span>':''}</td>
       <td>
         <button class="btn-icon-small" onclick="abrirPresencas('${c.id}')">Presenças</button>
@@ -4177,8 +4242,17 @@ function exportarPagamentos(){
   exportarCSV('pagamentos', [['Data','Sócio','Valor (€)','Estado'],
     ...PAGAMENTOS_VISTA.map(p => [p.data, nomeSocio(p.socioId), Number(p.valor || 0), p.estado])]);
 }
-function exportBackup(){
-  const blob = new Blob([JSON.stringify(DATA, null, 2)], { type:'application/json' });
+async function exportBackup(){
+  const copia = Object.assign({}, DATA, { registosProgresso: (DATA.registosProgresso || []).map(r => Object.assign({}, r)) });
+  if(sb && GYM_ID){
+    try{
+      const { data, error } = await sb.from('registos').select('id, foto').eq('gym_id', GYM_ID).not('foto', 'is', null);
+      if(error) throw error;
+      const fotos = {}; (data || []).forEach(f => { fotos[f.id] = f.foto; });
+      copia.registosProgresso.forEach(r => { if(fotos[r.id]) r.foto = fotos[r.id]; });
+    }catch(e){ console.error(e); showToast('Atenção: o backup segue sem as fotos dos check-ins', true); }
+  }
+  const blob = new Blob([JSON.stringify(copia, null, 2)], { type:'application/json' });
   descarregarFicheiro(blob, 'ringue-backup.json');
   showToast('Backup exportado');
 }
@@ -4195,7 +4269,7 @@ async function aplicarDadosImportados(imported){
     .map(r => ({
       id: novoId(), gym_id: GYM_ID, socio_id: r.socioId, tipo: r.tipo,
       valor: (r.valor === undefined || r.valor === null || r.valor === '') ? null : Number(r.valor),
-      exercicio: r.exercicio || null, nota: r.nota || null, data: r.data, foto: r.foto || null
+      exercicio: r.exercicio || null, nota: r.nota || null, data: r.data, foto: fotoSegura(r.foto) ? r.foto : null
     }));
   for(let i = 0; i < rows.length; i += 50){
     const ins = await sb.from('registos').insert(rows.slice(i, i + 50));
@@ -4254,9 +4328,9 @@ function formatarData(iso){
   return d.toLocaleDateString('pt-PT', { day:'2-digit', month:'short' });
 }
 function escapeHtml(str){
-  const div = document.createElement('div');
-  div.textContent = str == null ? '' : String(str);
-  return div.innerHTML;
+  return (str == null ? '' : String(str))
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
 /* ============================================
@@ -4673,6 +4747,7 @@ function renderAll(){
     document.addEventListener('visibilitychange', () => { if(!document.hidden && CLIENT_CONTEXT) carregarChat(); });
     if(CLIENT_CONTEXT){
       localStorage.setItem('ringue_ultimo_socio', '?g=' + encodeURIComponent(CLIENT_CONTEXT.gymId) + '&s=' + encodeURIComponent(CLIENT_CONTEXT.slug));
+      sincronizarPush(false);
       const aceite = pedirConsentimento();
       if(aceite && params.has('checkin')){
         history.replaceState(null, '', localStorage.getItem('ringue_ultimo_socio'));

@@ -4,7 +4,7 @@
 // - NOVO: guarda também a biblioteca do Supabase e as fontes (CDN), para a app arrancar sem rede.
 // - Notificações push com leitura segura (não falha se o conteúdo não for JSON).
 // Para forçar a limpeza do cache em todos os aparelhos, sobe o número de CACHE.
-const CACHE = 'ringue-v3';
+const CACHE = 'ringue-v4';
 const BASE = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 // Recursos externos de que a app precisa para arrancar (têm de coincidir com o index.html)
@@ -108,6 +108,13 @@ self.addEventListener('notificationclick', (e) => {
   const url = (e.notification.data && e.notification.data.url) || './';
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-      .then(l => l.length ? l[0].focus() : self.clients.openWindow(url))
+      .then(l => {
+        // App já aberta: leva-a para o ecrã da notificação (ex.: conversa), não só para a frente
+        if(l.length){
+          const w = l[0];
+          return w.focus().then(f => (url && url !== './' && f && f.navigate) ? f.navigate(url) : f).catch(() => w.focus());
+        }
+        return self.clients.openWindow(url);
+      })
   );
 });
