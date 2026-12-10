@@ -489,6 +489,8 @@
     font-weight:700; font-size:13px; z-index:2000; opacity:0; pointer-events:none;
     transition:all .25s;
   }
+  #bannerOffline{display:none; position:fixed; top:0; left:0; right:0; z-index:9999; padding:8px 14px; padding-top:calc(8px + env(safe-area-inset-top, 0px)); background:var(--chalk-red); color:#fff; font-size:13px; text-align:center; line-height:1.35;}
+  #bannerOffline.show{display:block;}
   .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
   .toast.erro{background:var(--chalk-red); color:#fff; max-width:calc(100vw - 32px); border-radius:16px; line-height:1.35; text-align:center;}
 
@@ -963,6 +965,7 @@
         </div>
         <div style="display:flex; gap:8px;">
           <button class="btn-secondary" id="btnNotifGestor" onclick="ativarNotificacoes(true)">🔔 Avisos de respostas</button>
+          <button class="btn-ghost" onclick="testarNotificacao()" title="Recebes uma notificação daqui a 10 segundos. Fecha a app para testar.">Testar</button>
           <button class="btn-primary" onclick="openMensagemModal()">+ Nova Mensagem</button>
         </div>
       </div>
@@ -1438,6 +1441,7 @@
   </div>
 </div>
 
+<div id="bannerOffline" role="status" aria-live="polite"></div>
 <div class="toast" id="toast"></div>
 
 <!-- ============================================
@@ -1527,6 +1531,7 @@
       </div>
       <button class="btn-secondary" style="display:block; margin:20px auto 0;" onclick="sairSocio()">Sair</button>
       <button class="btn-block" id="btnNotifSocio" onclick="ativarNotificacoes()">🔔 Ativar notificações</button>
+      <button class="btn-ghost" style="width:100%; margin-top:8px;" onclick="testarNotificacao()">Testar notificação (fecha a app e espera 10 s)</button>
       <div class="powered-by">Powered by <strong>Ringue</strong></div>
     </div>
   </div>
@@ -1579,7 +1584,7 @@
    a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
    NUNCA coloques aqui a chave "service_role".
 */
-const APP_VERSION = '1.5.0'; // sobe a cada atualização entregue
+const APP_VERSION = '1.6.1'; // sobe a cada atualização entregue
 const SUPABASE_URL = 'https://domcnmaljzgunxzndwys.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_j-FGWfpfEiSoN4iMVwrR-w_BGOiNYbL';
 const SB_CONFIGURADO = SUPABASE_URL.indexOf('https://') === 0 && SUPABASE_ANON_KEY.length > 40;
@@ -1754,7 +1759,10 @@ async function registarPushComRetry(sub, gestor){
   }
   throw ultimo;
 }
-// Mostra no botão se este aparelho recebe mesmo notificações (subscrição criada E registada no servidor para esta conta)
+// Mostra no botão se este aparelho recebe mesmo notificações.
+// "Ativas" = licença dada + subscrição existente neste telemóvel. Se o registo no servidor se perdeu
+// (ex.: o telemóvel limpou os dados da app), a app repara-o sozinha em vez de mostrar "desativado".
+let _registoFalhou = false;
 async function atualizarEstadoNotif(){
   let base = 'off', endpoint = null;
   try{
@@ -1767,12 +1775,33 @@ async function atualizarEstadoNotif(){
     }
   }catch(e){ console.error(e); }
   const lido = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
+  let precisaReparar = false;
   [['btnNotifGestor', '🔔 Avisos de respostas', 'ringue_push_gestor', true], ['btnNotifSocio', '🔔 Ativar notificações', 'ringue_push_socio', false]].forEach(([id, texto, chave, gestor]) => {
     const b = document.getElementById(id);
     if(!b) return;
-    const ativo = !!endpoint && lido(chave) === endpoint + '|' + idContaPush(gestor);
-    b.textContent = ativo ? '🔔 Notificações ativas' : base === 'bloq' ? '🔕 Bloqueadas no telemóvel' : texto;
+    const registado = !!endpoint && lido(chave) === endpoint + '|' + idContaPush(gestor);
+    if(registado){ b.textContent = '🔔 Notificações ativas'; return; }
+    if(endpoint){
+      // Há subscrição neste telemóvel mas falta confirmar o registo da conta
+      const ativo = gestor ? !!USER_ID : !!CLIENT_CONTEXT;
+      if(ativo){
+        b.textContent = _registoFalhou ? '⚠️ Toca para religar as notificações' : '🔔 A ligar notificações…';
+        if(!_registoFalhou) precisaReparar = true;
+        return;
+      }
+    }
+    b.textContent = base === 'bloq' ? '🔕 Bloqueadas no telemóvel' : texto;
   });
+  if(precisaReparar) religarPushAtivo();   // limitado a 1 tentativa por 30 s
+}
+// Teste: o service worker mostra uma notificação daqui a 10 s (dá tempo para fechar a app)
+async function testarNotificacao(){
+  try{
+    if(typeof Notification === 'undefined' || Notification.permission !== 'granted'){ showToast('Primeiro ativa as notificações (botão 🔔)', true); return; }
+    const reg = await navigator.serviceWorker.ready;
+    (reg.active || navigator.serviceWorker.controller).postMessage({ tipo:'teste', ms:10000 });
+    showToast('Fecha a app. Vais receber uma notificação em 10 segundos.');
+  }catch(e){ falhou('testar as notificações', e); }
 }
 async function ativarNotificacoes(gestor){
   if(!sb) return;
@@ -1781,8 +1810,9 @@ async function ativarNotificacoes(gestor){
     const sub = await subscreverPush();
     if(!sub) return;
     await registarPushComRetry(sub, !!gestor);
+    _registoFalhou = false;
     showToast('Notificações ativadas');
-  }catch(e){ console.error(e); showToast('Não foi possível ativar as notificações'); }
+  }catch(e){ falhou('ativar as notificações', e); }
   finally{ atualizarEstadoNotif(); }
 }
 // Ao entrar (gestor ou sócio): se a licença já foi dada, volta a ligar este aparelho à conta, sem perguntar nada
@@ -1794,8 +1824,10 @@ async function sincronizarPush(gestor, silencioso){
     if(gestor && !USER_ID) return;
     const sub = await obterSubscricaoPush();
     await registarPushComRetry(sub, !!gestor);
+    _registoFalhou = false;
   }catch(e){
     console.error('Push', e);
+    _registoFalhou = true;
     if(!silencioso) showToast('Não foi possível religar as notificações. Toca no botão 🔔 para tentar de novo.', true);
   }
   finally{ atualizarEstadoNotif(); }
@@ -2237,6 +2269,7 @@ async function loadData(){
 /* Gravação na nuvem (com pequeno atraso para juntar várias alterações seguidas) */
 let _saveTimer = null, _saving = false, _pending = false;
 let VERSAO_NUVEM = null;   // updated_at da última versão que este aparelho viu/gravou
+let _falhasGuardar = 0;   // falhas seguidas ao guardar na nuvem
 let _conflito = false;     // true enquanto o gerente decide como resolver um conflito
 function saveData(){
   if(!sb || !GYM_ID) return;
@@ -2265,13 +2298,25 @@ async function flushSave(){
       return;
     }
     VERSAO_NUVEM = linhas[0].updated_at;
+    if(_falhasGuardar > 0) showToast('Alterações guardadas ✅');
+    _falhasGuardar = 0;
   }catch(e){
     console.error('Erro ao guardar na nuvem', e);
     _pending = true;
-    showToast('Sem ligação — a tentar guardar de novo…');
-    _saveTimer = setTimeout(flushSave, 4000);
+    _falhasGuardar++;
+    if(erroDeRede(e)){
+      // Sem rede: espera; volta a tentar sozinho quando a ligação voltar
+      showToast('Sem ligação — as alterações ficam por guardar', true);
+      _saveTimer = setTimeout(flushSave, 5000);
+    } else if(_falhasGuardar < 4){
+      _saveTimer = setTimeout(flushSave, 3000 * _falhasGuardar);
+    } else {
+      // Erro real do servidor (sessão, permissões…): mostra o motivo e pára de insistir
+      showToast('Não foi possível guardar: ' + mensagemErro(e, 'guardar') + ' Não feches a app.', true);
+    }
   }finally{
     _saving = false;
+    atualizarBannerOffline();
   }
 }
 
@@ -2478,7 +2523,7 @@ async function enviarChatSocio(){
   const texto = campo.value.trim();
   if(!texto) return;
   const { error } = await sb.rpc('portal_enviar_mensagem', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug, p_texto: texto });
-  if(error){ console.error(error); showToast('Não foi possível enviar'); return; }
+  if(error){ falhou('enviar a mensagem', error); return; }
   campo.value = '';
   carregarChat();
 }
@@ -2533,7 +2578,7 @@ async function avisarPagamento(id){
   if(!p || !CLIENT_CONTEXT) return;
   const texto = 'Já paguei a mensalidade de €' + Number(p.valor || 0).toLocaleString('pt-PT') + ' (vencimento ' + formatarData(p.data) + '). Podes confirmar?';
   const { error } = await sb.rpc('portal_enviar_mensagem', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug, p_texto: texto });
-  if(error){ console.error(error); showToast('Não foi possível enviar o aviso', true); return; }
+  if(error){ falhou('enviar o aviso', error); return; }
   try{ localStorage.setItem('ringue_paguei_' + id, '1'); }catch(e){}
   showToast('Aviso enviado ao ginásio');
   carregarPagamentosPortal();
@@ -2568,7 +2613,7 @@ async function carregarAulasPortal(){
 }
 async function reservarAula(aula, dia, cancelar){
   const { error } = await sb.rpc('portal_reservar', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug, p_aula: aula, p_data: dia, p_cancelar: cancelar });
-  if(error){ console.error(error); showToast('Não foi possível guardar a reserva'); return; }
+  if(error){ falhou('guardar a reserva', error); return; }
   showToast(cancelar ? 'Reserva cancelada' : 'Pedido registado');
   carregarAulasPortal();
 }
@@ -2836,6 +2881,55 @@ async function abrirScannerQr(){
   }
 }
 /* SCANNER-QR-FIM */
+// ---- Erros claros + aviso de falta de ligação ----
+function erroDeRede(e){
+  const m = String((e && e.message) || e || '').toLowerCase();
+  return (typeof navigator !== 'undefined' && navigator.onLine === false)
+    || (!(e && e.code) && /failed to fetch|networkerror|network request|load failed|fetch failed|timeout/.test(m));
+}
+// Traduz um erro do Supabase numa frase que o utilizador percebe; "acao" = o que estava a tentar fazer
+function mensagemErro(e, acao){
+  const m = String((e && e.message) || '').toLowerCase();
+  const c = String((e && e.code) || '');
+  const a = acao ? ' ' + acao : '';
+  if(erroDeRede(e)) return 'Sem ligação à internet. Tenta de novo quando tiveres rede.';
+  if(c === 'PGRST301' || m.includes('jwt expired') || m.includes('invalid jwt')) return 'A sessão expirou. Volta a entrar na app.';
+  if(c === '42501' || m.includes('permission denied') || m.includes('row-level security')) return 'Sem permissão para' + a + '. Fala com o ginásio.';
+  if(c === '23505' || m.includes('duplicate key')) return 'Isto já está registado.';
+  if(c === '429' || m.includes('rate limit') || m.includes('too many')) return 'Demasiados pedidos seguidos. Espera um pouco e tenta de novo.';
+  if(c.startsWith('5') || m.includes('timeout') || m.includes('unavailable')) return 'O servidor está com problemas. Tenta daqui a pouco.';
+  return 'Não foi possível' + a + ' (' + (c ? c + ' · ' : '') + ((e && e.message) || 'erro desconhecido').slice(0, 80) + ')';
+}
+function falhou(acao, e){
+  console.error(acao, e);
+  showToast(mensagemErro(e, acao ? ' ' + acao : ''), true);
+}
+function atualizarBannerOffline(){
+  const b = document.getElementById('bannerOffline');
+  if(!b) return;
+  const offline = navigator.onLine === false;
+  const porGuardar = (typeof _pending !== 'undefined' && (_pending || _saving)) && !CLIENT_CONTEXT;
+  if(offline){
+    b.textContent = porGuardar ? 'Sem ligação — as alterações ficam por guardar até voltares a ter rede.' : 'Sem ligação à internet. Algumas ações não vão funcionar.';
+    b.classList.add('show');
+  } else if(porGuardar && _falhasGuardar > 0){
+    b.textContent = 'Há alterações por guardar. A tentar de novo…';
+    b.classList.add('show');
+  } else {
+    b.classList.remove('show');
+  }
+}
+window.addEventListener('offline', atualizarBannerOffline);
+window.addEventListener('online', () => {
+  atualizarBannerOffline();
+  if(typeof _pending !== 'undefined' && _pending && !CLIENT_CONTEXT){ _falhasGuardar = 0; flushSave(); }
+  else showToast('Ligação reposta');
+});
+window.addEventListener('beforeunload', (e) => {
+  if(!CLIENT_CONTEXT && typeof _pending !== 'undefined' && (_pending || _saving)){ e.preventDefault(); e.returnValue = ''; }
+});
+document.addEventListener('DOMContentLoaded', atualizarBannerOffline);
+
 // Texto curto do erro do servidor (código · motivo), para se perceber o que falhou em vez de um aviso genérico
 function textoErroRpc(error){
   return (error && error.code ? error.code + ' · ' : '') + ((error && error.message) || 'erro desconhecido').slice(0, 90);
@@ -2883,7 +2977,7 @@ async function registarCheckinHoje(){
         return;
       }
       if(btn) btn.disabled = false;
-      showToast('Erro ao guardar (' + textoErroRpc(error) + ') — tenta novamente', true);
+      showToast(mensagemErro(error, 'guardar'), true);
       return;
     }
     dadosGinasio.registosProgresso.push(Object.assign({}, reg, { temFoto: !!reg.foto }));
@@ -2893,7 +2987,7 @@ async function registarCheckinHoje(){
   }catch(e){
     console.error('Check-in', e);
     if(btn) btn.disabled = false;
-    showToast('Erro ao guardar — verifica a ligação e tenta novamente', true);
+    showToast(mensagemErro(e, 'guardar'), true);
   }finally{
     _checkinEmCurso = false;
   }
@@ -2916,7 +3010,7 @@ async function logEntry(){
   const { error } = await enviarRegistoPortal(reg);
   if(error){
     console.error(error);
-    showToast('Erro ao guardar (' + textoErroRpc(error) + ') — tenta novamente', true);
+    showToast(mensagemErro(error, 'guardar'), true);
     return;
   }
   dadosGinasio.registosProgresso.push(reg);
@@ -4793,8 +4887,7 @@ async function resetAllData(){
     renderAll();
     showToast('Dados apagados');
   }catch(e){
-    console.error(e);
-    showToast('Erro ao apagar — tenta novamente');
+    falhou('apagar os dados', e);
   }
 }
 

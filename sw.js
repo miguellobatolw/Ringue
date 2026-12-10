@@ -4,7 +4,7 @@
 // - NOVO: guarda também a biblioteca do Supabase e as fontes (CDN), para a app arrancar sem rede.
 // - Notificações push com leitura segura (não falha se o conteúdo não for JSON).
 // Para forçar a limpeza do cache em todos os aparelhos, sobe o número de CACHE.
-const CACHE = 'ringue-v5';
+const CACHE = 'ringue-v6';
 const CACHE_CTX = 'ringue-push-ctx'; // guarda os dados para religar as notificações com a app fechada
 const BASE = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
@@ -145,6 +145,14 @@ self.addEventListener('pushsubscriptionchange', (e) => {
     const l = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     l.forEach(c => c.postMessage({ tipo: 'push-renovado' }));
   })());
+});
+
+// Teste pedido pela app: mostra uma notificação depois de alguns segundos (a app pode já estar fechada)
+self.addEventListener('message', (e) => {
+  if (!e.data || e.data.tipo !== 'teste') return;
+  const ms = Math.min(Number(e.data.ms) || 10000, 20000);
+  e.waitUntil(new Promise(r => setTimeout(r, ms)).then(() =>
+    self.registration.showNotification('Ringue', { body: 'Teste: as notificações funcionam neste telemóvel ✅', icon: 'icon-192.png', badge: 'icon-192.png', tag: 'teste' })));
 });
 
 self.addEventListener('notificationclick', (e) => {
