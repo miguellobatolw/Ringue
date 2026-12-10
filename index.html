@@ -1585,7 +1585,7 @@
    a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
    NUNCA coloques aqui a chave "service_role".
 */
-const APP_VERSION = '1.6.3'; // sobe a cada atualização entregue
+const APP_VERSION = '1.7.0'; // sobe a cada atualização entregue
 const SUPABASE_URL = 'https://domcnmaljzgunxzndwys.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_j-FGWfpfEiSoN4iMVwrR-w_BGOiNYbL';
 const SB_CONFIGURADO = SUPABASE_URL.indexOf('https://') === 0 && SUPABASE_ANON_KEY.length > 40;
@@ -2742,6 +2742,10 @@ function selecionarFotoCheckin(event){
   const file = event.target.files[0];
   if(!file) return;
   if(!file.type.startsWith('image/')){ showToast('Escolhe um ficheiro de imagem'); return; }
+  if(!confirm('Autorizas o ginásio a guardar esta fotografia no teu registo de treino? Podes pedir para a apagar quando quiseres.')){
+    showToast('Foto não adicionada');
+    return;
+  }
 
   const img = new Image();
   const reader = new FileReader();
@@ -2897,6 +2901,13 @@ function mensagemErro(e, acao){
   const c = String((e && e.code) || '');
   const a = acao ? ' ' + acao : '';
   if(erroDeRede(e)) return 'Sem ligação à internet. Tenta de novo quando tiveres rede.';
+  if(m.includes('consentimento_foto_obrigatorio')) return 'Para guardar a foto tens de autorizar o ginásio a guardá-la.';
+  if(m.includes('consentimento_obrigatorio')) return 'Primeiro aceita a política de dados do ginásio e tenta de novo.';
+  if(m.includes('checkin_duplicado')) return 'Já registaste o treino de hoje.';
+  if(m.includes('foto_invalida')) return 'A foto não foi aceite (demasiado grande ou formato inválido).';
+  if(m.includes('data_invalida')) return 'A data do registo não é válida.';
+  if(m.includes('link_invalido')) return 'O teu link de sócio já não é válido. Pede um novo ao ginásio.';
+  if(m.includes('pedido inválido') || m.includes('pedido invalido')) return 'Pedido não aceite. Abre o teu link de sócio de novo.';
   if(c === 'PGRST301' || m.includes('jwt expired') || m.includes('invalid jwt')) return 'A sessão expirou. Volta a entrar na app.';
   if(c === '42501' || m.includes('permission denied') || m.includes('row-level security')) return 'Sem permissão para' + a + '. Fala com o ginásio.';
   if(c === '23505' || m.includes('duplicate key')) return 'Isto já está registado.';
@@ -2945,6 +2956,13 @@ function ehDuplicadoRpc(error){
 // Chama portal_add_registo; se falhar por falta de rede (sem código do servidor) tenta outra vez
 async function enviarRegistoPortal(reg){
   const { gymId, slug } = CLIENT_CONTEXT;
+  // O servidor só guarda registos de quem aceitou a política de dados (e, para fotos, autorizou a foto)
+  if(!localStorage.getItem(chaveRgpd())){
+    pedirConsentimento();
+    return { error: { message: 'consentimento_obrigatorio' } };
+  }
+  reg = Object.assign({}, reg, { consentimento_registos: true });
+  if(reg.foto) reg.consentimento_foto = true;
   let r;
   for(let i = 0; i < 3; i++){
     if(i) await new Promise(ok => setTimeout(ok, i * 1200));
@@ -2985,8 +3003,8 @@ async function registarCheckinHoje(){
   try{
     let { error } = await enviarRegistoPortal(reg);
     let semFoto = false;
-    if(error && !ehDuplicadoRpc(error) && error.code){
-      // O servidor respondeu com erro: tenta de novo com o registo mínimo (sem nota nem foto)
+    if(error && reg.foto && /foto/i.test(String(error.message || ''))){
+      // A foto foi recusada: tenta de novo só com o check-in (sem foto)
       console.error('Check-in (1.ª tentativa)', error);
       const minimo = { id: novoId(), socioId: socio.id, tipo: 'checkin', data: hoje };
       const r2 = await enviarRegistoPortal(minimo);
