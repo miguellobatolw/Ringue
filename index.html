@@ -1500,6 +1500,7 @@
         <button class="btn-ghost" style="width:100%; margin-bottom:10px;" onclick="abrirScannerQr()">📷 Ler QR da receção</button>
         <button class="btn-ghost" style="width:100%;" onclick="document.getElementById('checkinFotoInput').click()">📷 Adicionar foto (opcional)</button>
         <input type="file" id="checkinFotoInput" accept="image/*" capture="environment" style="display:none;" onchange="selecionarFotoCheckin(event)">
+        <div id="checkinErro" style="display:none; margin-top:12px; padding:10px 12px; border-radius:10px; background:rgba(var(--red-rgb),0.15); color:var(--chalk-red); font-size:13px; line-height:1.5; word-break:break-word;"></div>
       </div>
 
       <div class="section-title">Registar novo progresso</div>
@@ -1584,7 +1585,7 @@
    a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
    NUNCA coloques aqui a chave "service_role".
 */
-const APP_VERSION = '1.6.1'; // sobe a cada atualização entregue
+const APP_VERSION = '1.6.3'; // sobe a cada atualização entregue
 const SUPABASE_URL = 'https://domcnmaljzgunxzndwys.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_j-FGWfpfEiSoN4iMVwrR-w_BGOiNYbL';
 const SB_CONFIGURADO = SUPABASE_URL.indexOf('https://') === 0 && SUPABASE_ANON_KEY.length > 40;
@@ -1759,40 +1760,43 @@ async function registarPushComRetry(sub, gestor){
   }
   throw ultimo;
 }
-// Mostra no botão se este aparelho recebe mesmo notificações.
-// "Ativas" = licença dada + subscrição existente neste telemóvel. Se o registo no servidor se perdeu
-// (ex.: o telemóvel limpou os dados da app), a app repara-o sozinha em vez de mostrar "desativado".
+// Estado do botão das notificações.
+// O texto vem SÓ de dados guardados (síncrono, sem esperar pelo telemóvel), por isso nunca "pisca" para
+// desativado ao mudar de separador. Se algo estiver mesmo diferente, a verificação corre em segundo plano
+// e repara o registo sem mexer no texto (só avisa se a reparação falhar).
 let _registoFalhou = false;
-async function atualizarEstadoNotif(){
-  let base = 'off', endpoint = null;
-  try{
-    if(typeof Notification === 'undefined' || !('PushManager' in window) || !('serviceWorker' in navigator)) base = 'nd';
-    else if(Notification.permission === 'denied') base = 'bloq';
-    else if(Notification.permission === 'granted'){
-      const reg = await navigator.serviceWorker.getRegistration();
-      const sub = await reg?.pushManager?.getSubscription();
-      if(sub) endpoint = sub.endpoint;
-    }
-  }catch(e){ console.error(e); }
-  const lido = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
-  let precisaReparar = false;
+function lerFlagNotif(chave){ try{ return localStorage.getItem(chave); }catch(e){ return null; } }
+function atualizarEstadoNotif(){
+  const perm = (typeof Notification === 'undefined') ? 'nd' : Notification.permission;
   [['btnNotifGestor', '🔔 Avisos de respostas', 'ringue_push_gestor', true], ['btnNotifSocio', '🔔 Ativar notificações', 'ringue_push_socio', false]].forEach(([id, texto, chave, gestor]) => {
     const b = document.getElementById(id);
     if(!b) return;
-    const registado = !!endpoint && lido(chave) === endpoint + '|' + idContaPush(gestor);
-    if(registado){ b.textContent = '🔔 Notificações ativas'; return; }
-    if(endpoint){
-      // Há subscrição neste telemóvel mas falta confirmar o registo da conta
-      const ativo = gestor ? !!USER_ID : !!CLIENT_CONTEXT;
-      if(ativo){
-        b.textContent = _registoFalhou ? '⚠️ Toca para religar as notificações' : '🔔 A ligar notificações…';
-        if(!_registoFalhou) precisaReparar = true;
-        return;
-      }
-    }
-    b.textContent = base === 'bloq' ? '🔕 Bloqueadas no telemóvel' : texto;
+    const contaLigada = gestor ? !!USER_ID : !!CLIENT_CONTEXT;
+    const valor = lerFlagNotif(chave) || '';
+    const registadoParaEstaConta = contaLigada && valor.endsWith('|' + idContaPush(gestor));
+    if(perm === 'denied') b.textContent = '🔕 Bloqueadas no telemóvel';
+    else if(perm === 'granted' && registadoParaEstaConta) b.textContent = _registoFalhou ? '⚠️ Toca para religar as notificações' : '🔔 Notificações ativas';
+    else if(perm === 'granted' && contaLigada && !_registoFalhou && valor) b.textContent = '🔔 A ligar notificações…';
+    else b.textContent = texto;
   });
-  if(precisaReparar) religarPushAtivo();   // limitado a 1 tentativa por 30 s
+  verificarSubscricaoPush();
+}
+// Em segundo plano: confirma que a subscrição do telemóvel é a que está registada; se não for, religa em silêncio
+let _verificandoPush = false;
+async function verificarSubscricaoPush(){
+  if(_verificandoPush) return;
+  _verificandoPush = true;
+  try{
+    if(typeof Notification === 'undefined' || Notification.permission !== 'granted' || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = await reg?.pushManager?.getSubscription();
+    const gestor = !CLIENT_CONTEXT;
+    if(gestor ? !USER_ID : false) return;
+    const valor = lerFlagNotif(gestor ? 'ringue_push_gestor' : 'ringue_push_socio') || '';
+    // Só repara se já houve registo antes neste aparelho (não cria subscrições sem o utilizador pedir)
+    if(valor && (!sub || valor !== sub.endpoint + '|' + idContaPush(gestor))) religarPushAtivo();
+  }catch(e){ console.error(e); }
+  finally{ _verificandoPush = false; }
 }
 // Teste: o service worker mostra uma notificação daqui a 10 s (dá tempo para fechar a app)
 async function testarNotificacao(){
@@ -2949,6 +2953,18 @@ async function enviarRegistoPortal(reg){
   }
   return r;
 }
+// Mostra o erro completo (código, motivo, detalhe) dentro do cartão e deixa copiá-lo para enviar a quem dá suporte
+function mostrarErroCheckin(error){
+  const box = document.getElementById('checkinErro');
+  if(!box) return;
+  if(!error){ box.style.display = 'none'; box.textContent = ''; return; }
+  const partes = [error.code, error.message, error.details, error.hint].filter(Boolean).join(' | ') || String(error);
+  const texto = 'Check-in não guardado (v' + APP_VERSION + '): ' + partes;
+  box.innerHTML = '<div>' + escapeHtml(mensagemErro(error, 'guardar o check-in')) + '</div>'
+    + '<div style="margin-top:6px; font-size:12px; opacity:.85;">' + escapeHtml(partes) + '</div>'
+    + '<button class="btn-ghost" style="margin-top:8px; padding:6px 10px; font-size:12px;" onclick="copiarTexto(' + escapeHtml(JSON.stringify(texto)) + ')">Copiar detalhes</button>';
+  box.style.display = 'block';
+}
 let _checkinEmCurso = false;
 async function registarCheckinHoje(){
   if(!CLIENT_CONTEXT){ showToast('Link inválido'); return; }
@@ -2960,13 +2976,23 @@ async function registarCheckinHoje(){
   if(jaFeitoHoje){ showToast('Já registaste o treino de hoje 💪'); return; }
 
   // Só envia os campos com valor (como o registo de peso, que funciona)
-  const reg = { id: uid(), socioId: socio.id, tipo: 'checkin', data: hoje, nota: '' };
+  const reg = { id: novoId(), socioId: socio.id, tipo: 'checkin', data: hoje, nota: '' };
   if(checkinFotoBase64) reg.foto = checkinFotoBase64;
   const btn = document.getElementById('btnCheckinHoje');
   _checkinEmCurso = true;
   if(btn) btn.disabled = true;
+  mostrarErroCheckin(null);
   try{
-    const { error } = await enviarRegistoPortal(reg);
+    let { error } = await enviarRegistoPortal(reg);
+    let semFoto = false;
+    if(error && !ehDuplicadoRpc(error) && error.code){
+      // O servidor respondeu com erro: tenta de novo com o registo mínimo (sem nota nem foto)
+      console.error('Check-in (1.ª tentativa)', error);
+      const minimo = { id: novoId(), socioId: socio.id, tipo: 'checkin', data: hoje };
+      const r2 = await enviarRegistoPortal(minimo);
+      if(!r2.error){ error = null; semFoto = !!reg.foto; delete reg.foto; reg.id = minimo.id; delete reg.nota; }
+      else error = r2.error;
+    }
     if(error){
       console.error('Check-in', error);
       if(ehDuplicadoRpc(error)){
@@ -2977,16 +3003,18 @@ async function registarCheckinHoje(){
         return;
       }
       if(btn) btn.disabled = false;
+      mostrarErroCheckin(error);
       showToast(mensagemErro(error, 'guardar'), true);
       return;
     }
     dadosGinasio.registosProgresso.push(Object.assign({}, reg, { temFoto: !!reg.foto }));
     removerFotoCheckin();
     renderPortalCliente();
-    showToast('Treino de hoje registado! 💪');
+    showToast(semFoto ? 'Treino registado (sem a foto, que não foi aceite) 💪' : 'Treino de hoje registado! 💪');
   }catch(e){
     console.error('Check-in', e);
     if(btn) btn.disabled = false;
+    mostrarErroCheckin(e);
     showToast(mensagemErro(e, 'guardar'), true);
   }finally{
     _checkinEmCurso = false;
@@ -3003,7 +3031,7 @@ async function logEntry(){
 
   const { dadosGinasio, socio, gymId, slug } = CLIENT_CONTEXT;
   const reg = {
-    id: uid(), socioId: socio.id, tipo: 'peso', valor: peso,
+    id: novoId(), socioId: socio.id, tipo: 'peso', valor: peso,
     data: dataInput.value || hojeISO(),
     nota: notaInput.value.trim()
   };
