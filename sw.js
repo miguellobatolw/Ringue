@@ -4,7 +4,7 @@
 // - NOVO: guarda também a biblioteca do Supabase e as fontes (CDN), para a app arrancar sem rede.
 // - Notificações push com leitura segura (não falha se o conteúdo não for JSON).
 // Para forçar a limpeza do cache em todos os aparelhos, sobe o número de CACHE.
-const CACHE = 'ringue-v6';
+const CACHE = 'ringue-v7';
 const CACHE_CTX = 'ringue-push-ctx'; // guarda os dados para religar as notificações com a app fechada
 const BASE = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
@@ -70,7 +70,7 @@ self.addEventListener('fetch', (e) => {
   const chave = navegacao ? './' : req;
 
   e.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })   // revalida sempre (evita ficar com uma versão antiga em cache)
       .then(res => {
         if (res && res.ok) {                       // não guarda erros (404, 500...)
           const copia = res.clone();

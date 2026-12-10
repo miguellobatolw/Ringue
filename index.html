@@ -1054,6 +1054,7 @@
           <div style="font-size:12px; color:var(--muted); margin-top:6px; line-height:1.5;">Os sócios veem estes dados junto às mensalidades e podem avisar-te com "Já paguei". Deixa em branco o que não usares.</div>
         </div>
         <button class="btn-block" onclick="saveGinasioConfig()">Guardar definições</button>
+        <div class="app-versao" style="text-align:center; font-size:11px; color:var(--muted); margin-top:14px;"></div>
       </div>
 
       <div class="section-title">Conta</div>
@@ -1532,6 +1533,7 @@
       </div>
       <button class="btn-secondary" style="display:block; margin:20px auto 0;" onclick="sairSocio()">Sair</button>
       <button class="btn-block" id="btnNotifSocio" onclick="ativarNotificacoes()">🔔 Ativar notificações</button>
+      <div class="app-versao" style="text-align:center; font-size:11px; color:var(--muted); margin-top:14px;"></div>
       <button class="btn-ghost" style="width:100%; margin-top:8px;" onclick="testarNotificacao()">Testar notificação (fecha a app e espera 10 s)</button>
       <div class="powered-by">Powered by <strong>Ringue</strong></div>
     </div>
@@ -1585,7 +1587,7 @@
    a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
    NUNCA coloques aqui a chave "service_role".
 */
-const APP_VERSION = '1.7.0'; // sobe a cada atualização entregue
+const APP_VERSION = '1.7.1'; // sobe a cada atualização entregue
 const SUPABASE_URL = 'https://domcnmaljzgunxzndwys.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_j-FGWfpfEiSoN4iMVwrR-w_BGOiNYbL';
 const SB_CONFIGURADO = SUPABASE_URL.indexOf('https://') === 0 && SUPABASE_ANON_KEY.length > 40;
@@ -1713,9 +1715,24 @@ function mesmaChave(sub){
 async function obterSubscricaoPush(){
   const reg = await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
-  if(sub && !mesmaChave(sub)){ await sub.unsubscribe(); sub = null; }
-  if(!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey: chaveVapid() });
-  return sub;
+  if(sub && !mesmaChave(sub)){ try{ await sub.unsubscribe(); }catch(e){} sub = null; }
+  if(sub) return sub;
+  const opcoes = { userVisibleOnly:true, applicationServerKey: chaveVapid() };
+  const esperar = ms => new Promise(r => setTimeout(r, ms));
+  try{ return await reg.pushManager.subscribe(opcoes); }
+  catch(e1){
+    // "Registration failed - push service error": o serviço de push do Google falhou de momento. Tenta de novo.
+    console.error('Push (1.ª tentativa)', e1);
+    await esperar(1500);
+    try{ return await reg.pushManager.subscribe(opcoes); }
+    catch(e2){
+      console.error('Push (2.ª tentativa)', e2);
+      // Última tentativa: remove uma subscrição "fantasma" e cria outra
+      try{ const velha = await reg.pushManager.getSubscription(); if(velha) await velha.unsubscribe(); }catch(_){}
+      await esperar(2500);
+      return await reg.pushManager.subscribe(opcoes);
+    }
+  }
 }
 // Só com um toque do utilizador (botão 🔔): pede a licença se ainda não foi dada
 async function subscreverPush(){
@@ -2901,6 +2918,7 @@ function mensagemErro(e, acao){
   const c = String((e && e.code) || '');
   const a = acao ? ' ' + acao : '';
   if(erroDeRede(e)) return 'Sem ligação à internet. Tenta de novo quando tiveres rede.';
+  if(m.includes('push service error') || (e && e.name === 'AbortError')) return 'O serviço de notificações do Android não respondeu. Confirma que tens internet (sem poupança de dados) e tenta de novo daqui a pouco.';
   if(m.includes('consentimento_foto_obrigatorio')) return 'Para guardar a foto tens de autorizar o ginásio a guardá-la.';
   if(m.includes('consentimento_obrigatorio')) return 'Primeiro aceita a política de dados do ginásio e tenta de novo.';
   if(m.includes('checkin_duplicado')) return 'Já registaste o treino de hoje.';
@@ -2943,7 +2961,7 @@ window.addEventListener('online', () => {
 window.addEventListener('beforeunload', (e) => {
   if(!CLIENT_CONTEXT && typeof _pending !== 'undefined' && (_pending || _saving)){ e.preventDefault(); e.returnValue = ''; }
 });
-document.addEventListener('DOMContentLoaded', atualizarBannerOffline);
+document.addEventListener('DOMContentLoaded', () => { atualizarBannerOffline(); document.querySelectorAll('.app-versao').forEach(el => { el.textContent = 'Ringue v' + APP_VERSION; }); });
 
 // Texto curto do erro do servidor (código · motivo), para se perceber o que falhou em vez de um aviso genérico
 function textoErroRpc(error){
