@@ -237,6 +237,28 @@
     display:flex; justify-content:center; padding:40px 16px 80px;
   }
   .client-wrap{width:100%; max-width:480px;}
+  /* Portal do sócio: separadores */
+  .ctab{display:none;}
+  .ctab.active{display:block;}
+  .client-nav{
+    position:fixed; bottom:0; left:50%; transform:translateX(-50%); width:100%; max-width:480px; z-index:900;
+    display:flex; background:var(--panel); border-top:1px solid var(--line);
+    padding:6px 2px calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+  .client-nav-item{
+    flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:3px; padding:6px 2px;
+    color:var(--muted); font-size:9px; font-weight:600; text-transform:uppercase; letter-spacing:0.03em;
+    cursor:pointer; border-radius:8px; white-space:nowrap; line-height:1;
+  }
+  .client-nav-item .nav-icon{font-size:17px; height:20px; line-height:20px; font-family:'Inter',sans-serif;}
+  .client-nav-item.active{color:var(--lime);}
+  .meta-bolas{display:flex; gap:6px; margin:10px 0;}
+  .meta-bola{flex:1; height:10px; border-radius:5px; background:var(--panel-2);}
+  .meta-bola.ok{background:var(--lime);}
+  .medalhas{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;}
+  .medalha{flex:1 0 30%; text-align:center; font-size:11px; padding:8px 4px; border-radius:10px; background:var(--panel-2);}
+  .medalha .ic{font-size:24px; display:block;}
+  .medalha.bloqueada{opacity:.35; filter:grayscale(1);}
 
   .client-header{text-align:center; margin-bottom:28px;}
   .client-gym-mark{
@@ -1461,38 +1483,17 @@
       </div>
     </div>
 
-    <div id="clientContent" style="display:none;">
+    <div id="clientContent" style="display:none; padding-bottom:84px;">
+      <!-- Separador: Início -->
+      <div class="ctab active" id="ctab-inicio">
       <div class="client-header">
         <div class="client-gym-mark" id="clientMark">R</div>
         <div class="client-greeting" id="clientGreeting">Olá</div>
         <div class="client-sub" id="clientSub">A tua evolução</div>
       </div>
 
-      <div class="chalk-panel">
-        <div class="chalk-label">Últimos registos</div>
-        <div class="chalk-grid" id="clientChalkGrid"></div>
-      </div>
-
-      <div class="section-title">O meu plano</div>
-      <div class="card" style="background:var(--panel);">
-        <div id="clientPlanoLista"></div>
-        <div class="empty-state" id="clientPlanoEmpty" style="display:none;">O teu instrutor ainda não montou o teu plano de treino.</div>
-      </div>
-
-      <div class="section-title">Mensagens</div>
-      <div class="card" style="background:var(--panel);">
-        <div id="chatLista" style="max-height:260px; overflow-y:auto;"></div>
-        <div style="display:flex; gap:8px; margin-top:10px;">
-          <input id="chatTexto" class="form-input" style="flex:1;" placeholder="Escreve ao ginásio" maxlength="500">
-          <button class="btn-secondary" onclick="enviarChatSocio()">Enviar</button>
-        </div>
-      </div>
-
-      <div class="section-title">Mensalidades</div>
-      <div class="card" style="background:var(--panel);" id="clientPagamentos"><div class="empty-state">A carregar…</div></div>
-
-      <div class="section-title">Reservar aulas</div>
-      <div class="card" style="background:var(--panel);" id="clientAulas"></div>
+      <div class="section-title">A tua semana</div>
+      <div class="card" style="background:var(--panel);" id="clientMeta"></div>
 
       <div class="section-title">Check-in de hoje</div>
       <div class="card" style="background:var(--panel);">
@@ -1507,6 +1508,30 @@
         <div id="checkinErro" style="display:none; margin-top:12px; padding:10px 12px; border-radius:10px; background:rgba(var(--red-rgb),0.15); color:var(--chalk-red); font-size:13px; line-height:1.5; word-break:break-word;"></div>
       </div>
 
+      <div class="chalk-panel">
+        <div class="chalk-label">Últimos registos</div>
+        <div class="chalk-grid" id="clientChalkGrid"></div>
+      </div>
+
+      </div>
+
+      <!-- Separador: Treino -->
+      <div class="ctab" id="ctab-treino">
+      <div class="client-greeting" style="font-size:28px; text-align:left; margin-bottom:6px;">Treino</div>
+      <div class="section-title">O meu plano</div>
+      <div class="card" style="background:var(--panel);">
+        <div id="clientPlanoLista"></div>
+        <div class="empty-state" id="clientPlanoEmpty" style="display:none;">O teu instrutor ainda não montou o teu plano de treino.</div>
+      </div>
+
+      <div class="section-title">Reservar aulas</div>
+      <div class="card" style="background:var(--panel);" id="clientAulas"></div>
+
+      </div>
+
+      <!-- Separador: Evolução -->
+      <div class="ctab" id="ctab-evolucao">
+      <div class="client-greeting" style="font-size:28px; text-align:left; margin-bottom:6px;">Evolução</div>
       <div class="section-title">Registar novo progresso</div>
       <div class="card" style="background:var(--panel);">
         <div class="form-grid">
@@ -1534,11 +1559,48 @@
         <div id="clientHistorico"></div>
         <div class="empty-state" id="clientHistoricoEmpty" style="display:none;">Ainda não há registos. Regista o teu primeiro peso acima.</div>
       </div>
-      <button class="btn-secondary" style="display:block; margin:20px auto 0;" onclick="sairSocio()">Sair</button>
+      </div>
+
+      <!-- Separador: Mensagens -->
+      <div class="ctab" id="ctab-msgs">
+      <div class="client-greeting" style="font-size:28px; text-align:left; margin-bottom:6px;">Mensagens</div>
+      <div class="card" style="background:var(--panel);">
+        <div id="chatLista" style="max-height:55vh; overflow-y:auto;"></div>
+        <div style="display:flex; gap:8px; margin-top:10px;">
+          <input id="chatTexto" class="form-input" style="flex:1;" placeholder="Escreve ao ginásio" maxlength="500">
+          <button class="btn-secondary" onclick="enviarChatSocio()">Enviar</button>
+        </div>
+      </div>
+
+      </div>
+
+      <!-- Separador: Pagamentos -->
+      <div class="ctab" id="ctab-pagam">
+      <div class="client-greeting" style="font-size:28px; text-align:left; margin-bottom:6px;">Mensalidades</div>
+      <div class="card" style="background:var(--panel);" id="clientPagamentos"><div class="empty-state">A carregar…</div></div>
+
+      </div>
+
+      <!-- Separador: Conta -->
+      <div class="ctab" id="ctab-conta">
+      <div class="client-greeting" style="font-size:28px; text-align:left; margin-bottom:6px;">Conta</div>
+      <div class="section-title">Notificações</div>
       <button class="btn-block" id="btnNotifSocio" onclick="ativarNotificacoes()">🔔 Ativar notificações</button>
-      <div class="app-versao" style="text-align:center; font-size:11px; color:var(--muted); margin-top:14px;"></div>
       <button class="btn-ghost" style="width:100%; margin-top:8px;" onclick="testarNotificacao()">Testar notificação (fecha a app e espera 10 s)</button>
+      <button class="btn-secondary" style="display:block; margin:28px auto 0;" onclick="sairSocio()">Sair</button>
+      <div class="app-versao" style="text-align:center; font-size:11px; color:var(--muted); margin-top:14px;"></div>
       <div class="powered-by">Powered by <strong>Ringue</strong></div>
+      </div>
+
+      <!-- Barra de separadores -->
+      <div class="client-nav" id="clientNav">
+        <div class="client-nav-item active" data-ctab="inicio" onclick="mostrarSeparadorSocio('inicio')"><span class="nav-icon">⌂</span>Início</div>
+        <div class="client-nav-item" data-ctab="treino" onclick="mostrarSeparadorSocio('treino')"><span class="nav-icon">▤</span>Treino</div>
+        <div class="client-nav-item" data-ctab="evolucao" onclick="mostrarSeparadorSocio('evolucao')"><span class="nav-icon">↗</span>Evolução</div>
+        <div class="client-nav-item" data-ctab="msgs" onclick="mostrarSeparadorSocio('msgs')"><span class="nav-icon">✉</span>Msgs</div>
+        <div class="client-nav-item" data-ctab="pagam" onclick="mostrarSeparadorSocio('pagam')"><span class="nav-icon">€</span>Pagam.</div>
+        <div class="client-nav-item" data-ctab="conta" onclick="mostrarSeparadorSocio('conta')"><span class="nav-icon">◐</span>Conta</div>
+      </div>
     </div>
   </div>
 </div>
@@ -1590,7 +1652,7 @@
    a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
    NUNCA coloques aqui a chave "service_role".
 */
-const APP_VERSION = '1.8.0'; // sobe a cada atualização entregue
+const APP_VERSION = '2.0.0'; // sobe a cada atualização entregue
 const SUPABASE_URL = 'https://domcnmaljzgunxzndwys.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_j-FGWfpfEiSoN4iMVwrR-w_BGOiNYbL';
 const SB_CONFIGURADO = SUPABASE_URL.indexOf('https://') === 0 && SUPABASE_ANON_KEY.length > 40;
@@ -2272,7 +2334,8 @@ function defaultData(){
     mensagens: [],
     registosProgresso: [],
     planosTreino: [],
-    presencas: []
+    presencas: [],
+    saidas: []
   };
 }
 function diasAtras(n){
@@ -2700,6 +2763,89 @@ async function mostrarReservas(c, data){
   }).join(', ');
 }
 
+// ---- Portal do sócio: separadores ----
+function mostrarSeparadorSocio(nome, silencioso){
+  document.querySelectorAll('#clientContent .ctab').forEach(el => el.classList.toggle('active', el.id === 'ctab-' + nome));
+  document.querySelectorAll('#clientNav .client-nav-item').forEach(el => el.classList.toggle('active', el.dataset.ctab === nome));
+  try{ sessionStorage.setItem('ringue_ctab', nome); }catch(e){}
+  if(!silencioso) window.scrollTo({ top: 0, behavior: 'instant' });
+  if(nome === 'msgs' && CLIENT_CONTEXT) carregarChat();
+  if(nome === 'pagam' && CLIENT_CONTEXT) carregarPagamentosPortal();
+  if(nome === 'conta') atualizarEstadoNotif();
+}
+let _separadorSocioIniciado = false;
+function iniciarSeparadorSocio(){
+  if(_separadorSocioIniciado) return;
+  _separadorSocioIniciado = true;
+  let nome = (location.hash || '').replace('#', '');
+  if(!document.getElementById('ctab-' + nome)){ try{ nome = sessionStorage.getItem('ringue_ctab') || 'inicio'; }catch(e){ nome = 'inicio'; } }
+  if(!document.getElementById('ctab-' + nome)) nome = 'inicio';
+  mostrarSeparadorSocio(nome, true);
+}
+
+// ---- Metas e sequências (semanas seguidas a cumprir a meta de treinos) ----
+function metaSemanal(){
+  let v = 0;
+  try{ v = Number(localStorage.getItem('ringue_meta_' + CLIENT_CONTEXT.slug)); }catch(e){}
+  return (v >= 1 && v <= 7) ? v : 3;
+}
+function mudarMetaSemanal(delta){
+  const n = Math.min(7, Math.max(1, metaSemanal() + delta));
+  try{ localStorage.setItem('ringue_meta_' + CLIENT_CONTEXT.slug, String(n)); }catch(e){}
+  renderPortalCliente();
+}
+function inicioDaSemana(iso){
+  const d = new Date(iso + 'T00:00:00');
+  return somarDiasISO(iso, -((d.getDay() + 6) % 7));   // segunda-feira
+}
+function renderMetaSocio(registos){
+  const box = document.getElementById('clientMeta');
+  if(!box) return;
+  const dias = Array.from(new Set(registos.filter(r => r.tipo === 'checkin').map(r => r.data))).sort();
+  const meta = metaSemanal();
+  const semAtual = inicioDaSemana(hojeISO());
+  const porSemana = {};
+  dias.forEach(d => { const w = inicioDaSemana(d); porSemana[w] = (porSemana[w] || 0) + 1; });
+  const estaSemana = porSemana[semAtual] || 0;
+
+  // Sequência atual: a semana em curso conta se já cumpriu; se ainda não, não quebra a sequência
+  let seq = estaSemana >= meta ? 1 : 0;
+  for(let w = somarDiasISO(semAtual, -7); (porSemana[w] || 0) >= meta; w = somarDiasISO(w, -7)) seq++;
+  // Melhor sequência de sempre
+  let melhor = 0, corrente = 0;
+  if(dias.length){
+    for(let w = inicioDaSemana(dias[0]); w <= semAtual; w = somarDiasISO(w, 7)){
+      if((porSemana[w] || 0) >= meta){ corrente++; melhor = Math.max(melhor, corrente); }
+      else if(w < semAtual) corrente = 0;
+    }
+  }
+  const total = dias.length;
+  const medalhas = [
+    { ic: '🥉', t: '1.º treino', ok: total >= 1 },
+    { ic: '🥈', t: '10 treinos', ok: total >= 10 },
+    { ic: '🥇', t: '50 treinos', ok: total >= 50 },
+    { ic: '💯', t: '100 treinos', ok: total >= 100 },
+    { ic: '🔥', t: '4 semanas seguidas', ok: melhor >= 4 },
+    { ic: '🏆', t: '12 semanas seguidas', ok: melhor >= 12 }
+  ];
+  const falta = Math.max(0, meta - estaSemana);
+  box.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+      <div>
+        <div style="font-size:12px; color:var(--muted);">Meta semanal</div>
+        <div style="font-family:'Bebas Neue'; font-size:30px; line-height:1.1;">${estaSemana}/${meta} <span style="font-size:14px; font-family:'Inter'; color:var(--muted);">treinos esta semana</span></div>
+      </div>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <button class="btn-icon-small" aria-label="Diminuir meta" onclick="mudarMetaSemanal(-1)">−</button>
+        <button class="btn-icon-small" aria-label="Aumentar meta" onclick="mudarMetaSemanal(1)">+</button>
+      </div>
+    </div>
+    <div class="meta-bolas">${Array.from({ length: meta }, (_, i) => `<div class="meta-bola ${i < estaSemana ? 'ok' : ''}"></div>`).join('')}</div>
+    <div style="font-size:13px; margin-bottom:6px;">${falta === 0 ? 'Meta da semana cumprida! 💪' : `Faltam ${falta} ${falta === 1 ? 'treino' : 'treinos'} para a meta.`}</div>
+    <div style="font-size:13px; color:var(--muted);">🔥 Sequência: <strong style="color:var(--white);">${seq}</strong> ${seq === 1 ? 'semana' : 'semanas'} seguidas · Melhor: ${melhor} · ${total} ${total === 1 ? 'treino' : 'treinos'} no total</div>
+    <div class="medalhas">${medalhas.map(m => `<div class="medalha ${m.ok ? '' : 'bloqueada'}"><span class="ic">${m.ic}</span>${m.t}</div>`).join('')}</div>`;
+}
+
 function renderPortalCliente(){
   if(!CLIENT_CONTEXT) return;
   const { dadosGinasio, socio } = CLIENT_CONTEXT;
@@ -2749,6 +2895,8 @@ function renderPortalCliente(){
     btnCheckin.style.opacity = feitoHoje ? '0.6' : '1';
   }
 
+  renderMetaSocio(registos);
+  iniciarSeparadorSocio();
   document.getElementById('clientChalkGrid').innerHTML = `
     <div class="chalk-stat">
       <div class="chalk-num">${ultimoPeso ? ultimoPeso.valor : '—'}<span style="font-size:16px;">${ultimoPeso?'kg':''}</span></div>
@@ -3196,6 +3344,60 @@ function graficoBarras(titulo, meses, valores, prefixo, rotulos){
         <div style="color:var(--muted);">${rotulos ? rotulos[i] : nomeMes(m, { month:'short' })}</div>
       </div>`).join('') + '</div>';
 }
+// Barras horizontais com percentagem (ex.: ocupação das aulas)
+function graficoHorizontal(titulo, itens, vazio){
+  if(!itens.length) return `<div class="card-title" style="margin-bottom:6px;">${titulo}</div><div style="font-size:12px; color:var(--muted); margin-bottom:18px;">${vazio}</div>`;
+  return `<div class="card-title" style="margin-bottom:10px;">${titulo}</div><div style="margin-bottom:18px;">` +
+    itens.map(i => `
+      <div style="margin-bottom:8px; font-size:12px;">
+        <div style="display:flex; justify-content:space-between; gap:8px;"><span>${escapeHtml(i.rot)}</span><span style="color:var(--muted);">${i.pct}%${i.extra ? ' · ' + i.extra : ''}</span></div>
+        <div style="height:8px; background:var(--panel-2); border-radius:4px; margin-top:3px; overflow:hidden;"><div style="height:8px; width:${Math.min(100, i.pct)}%; background:var(--lime);"></div></div>
+      </div>`).join('') + '</div>';
+}
+// Ocupação média por aula, treinos por hora e desistências (a partir das presenças e das saídas registadas)
+function estatisticasAulasESaidas(meses){
+  const hoje = hojeISO();
+  const inicio = somarDiasISO(hoje, -56);
+  const sessoes = (DATA.presencas || []).filter(p => p.data >= inicio && p.data <= hoje);
+
+  const porAula = {}, porHora = {};
+  sessoes.forEach(pr => {
+    const c = (DATA.aulas || []).find(a => a.id === pr.aulaId);
+    if(!c) return;
+    const presentes = (pr.presentes || []).length;
+    const vagas = Number(c.vagas) || 0;
+    if(vagas){
+      const a = porAula[c.id] || (porAula[c.id] = { nome: c.nome, hora: c.hora, soma: 0, n: 0 });
+      a.soma += presentes / vagas; a.n++;
+    }
+    const h = String(c.hora || '').slice(0, 2);
+    if(h) porHora[h] = (porHora[h] || 0) + presentes;
+  });
+
+  const ocupacao = Object.values(porAula)
+    .map(a => ({ rot: a.nome + ' · ' + a.hora, pct: Math.round(a.soma / a.n * 100), extra: a.n + (a.n === 1 ? ' aula' : ' aulas') }))
+    .sort((x, y) => y.pct - x.pct).slice(0, 6);
+
+  let horas = Object.keys(porHora);
+  if(horas.length > 10) horas = horas.sort((a, b) => porHora[b] - porHora[a]).slice(0, 10);
+  horas.sort();
+
+  const saidas = DATA.saidas || [];
+  const saidasMes = meses.map(m => saidas.filter(x => (x.data || '').startsWith(m)).length);
+  const ativos = DATA.socios.filter(s => s.estado !== 'inativo').length;
+  const saidas90 = saidas.filter(x => x.data >= somarDiasISO(hoje, -90)).length;
+  const retencao = (ativos + saidas90) ? Math.round(ativos / (ativos + saidas90) * 100) : null;
+
+  let html = graficoHorizontal('Ocupação média das aulas (8 semanas)', ocupacao, 'Ainda sem presenças registadas. Marca as presenças nas aulas para ver a ocupação.');
+  html += horas.length
+    ? graficoBarras('Treinos por hora da aula (8 semanas)', horas, horas.map(h => porHora[h]), '', horas.map(h => h + 'h'))
+    : `<div class="card-title" style="margin-bottom:6px;">Horas de maior afluência</div><div style="font-size:12px; color:var(--muted); margin-bottom:18px;">Ainda sem presenças registadas.</div>`;
+  html += saidas.length
+    ? graficoBarras('Desistências (6 meses)', meses, saidasMes, '') +
+      `<div style="font-size:12px; color:var(--muted); margin:-8px 0 18px;">Retenção (90 dias): <strong style="color:var(--white);">${retencao}%</strong> · ${saidas90} ${saidas90 === 1 ? 'saída' : 'saídas'} · ${ativos} ativos</div>`
+    : `<div class="card-title" style="margin-bottom:6px;">Desistências e retenção</div><div style="font-size:12px; color:var(--muted); margin-bottom:18px;">Começa a contar quando removeres um sócio. Os dados vão aparecendo ao longo do tempo.</div>`;
+  return html;
+}
 function renderGraficos(){
   const meses = [-5,-4,-3,-2,-1,0].map(n => somarMeses(hojeISO().slice(0,7), n));
   const receita = meses.map(m => DATA.pagamentos
@@ -3216,7 +3418,8 @@ function renderGraficos(){
   document.getElementById('dashGraficos').innerHTML =
     graficoBarras('Receita (6 meses)', meses, receita, '€') +
     graficoBarras('Novos sócios (6 meses)', meses, novos, '') +
-    graficoBarras('Treinos por semana (8 semanas)', inicios, presencas, '', inicios.map(formatarData));
+    graficoBarras('Treinos por semana (8 semanas)', inicios, presencas, '', inicios.map(formatarData)) +
+    estatisticasAulasESaidas(meses);
 }
 
 function renderDashboard(){
@@ -3929,6 +4132,12 @@ function saveSocio(){
 }
 function deleteSocio(id){
   if(!confirm('Remover este sócio? Isto também apaga os pagamentos e o histórico de progresso associados.')) return;
+  // Guarda só a data e o plano (sem dados pessoais) para as estatísticas de desistências e retenção
+  const saiu = DATA.socios.find(x=>x.id===id);
+  if(saiu){
+    if(!DATA.saidas) DATA.saidas = [];
+    DATA.saidas.push({ data: hojeISO(), plano: saiu.plano || '', inscritoEm: saiu.inscritoEm || '' });
+  }
   DATA.socios = DATA.socios.filter(s=>s.id!==id);
   DATA.pagamentos = DATA.pagamentos.filter(p=>p.socioId!==id);
   DATA.registosProgresso = (DATA.registosProgresso||[]).filter(r=>r.socioId!==id);
