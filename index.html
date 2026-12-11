@@ -417,6 +417,8 @@
   }
   .btn-secondary:hover{border-color:var(--lime); color:var(--lime);}
   .btn-secondary:disabled{opacity:.5; cursor:default;}
+  /* Notificações ativas: botão cheio a verde, igual ao do sócio (não depende de tocar/focar) */
+  .btn-secondary.ativo, .btn-secondary.ativo:hover, .btn-secondary.ativo:focus{background:var(--lime); border-color:var(--lime); color:var(--ink); font-weight:700;}
 
   /* seletor de cor da marca */
   .tema-presets{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
@@ -1587,7 +1589,7 @@
    a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
    NUNCA coloques aqui a chave "service_role".
 */
-const APP_VERSION = '1.7.2'; // sobe a cada atualização entregue
+const APP_VERSION = '1.7.3'; // sobe a cada atualização entregue
 const SUPABASE_URL = 'https://domcnmaljzgunxzndwys.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_j-FGWfpfEiSoN4iMVwrR-w_BGOiNYbL';
 const SB_CONFIGURADO = SUPABASE_URL.indexOf('https://') === 0 && SUPABASE_ANON_KEY.length > 40;
@@ -1791,6 +1793,8 @@ function atualizarEstadoNotif(){
     const contaLigada = gestor ? !!USER_ID : !!CLIENT_CONTEXT;
     const valor = lerFlagNotif(chave) || '';
     const registadoParaEstaConta = contaLigada && valor.endsWith('|' + idContaPush(gestor));
+    const ligado = perm === 'granted' && registadoParaEstaConta && !_registoFalhou;
+    b.classList.toggle('ativo', ligado);
     if(perm === 'denied') b.textContent = '🔕 Bloqueadas no telemóvel';
     else if(perm === 'granted' && registadoParaEstaConta) b.textContent = _registoFalhou ? '⚠️ Toca para religar as notificações' : '🔔 Notificações ativas';
     else if(perm === 'granted' && contaLigada && !_registoFalhou && valor) b.textContent = '🔔 A ligar notificações…';
