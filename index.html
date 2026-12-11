@@ -1587,7 +1587,7 @@
    a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
    NUNCA coloques aqui a chave "service_role".
 */
-const APP_VERSION = '1.7.1'; // sobe a cada atualização entregue
+const APP_VERSION = '1.7.2'; // sobe a cada atualização entregue
 const SUPABASE_URL = 'https://domcnmaljzgunxzndwys.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_j-FGWfpfEiSoN4iMVwrR-w_BGOiNYbL';
 const SB_CONFIGURADO = SUPABASE_URL.indexOf('https://') === 0 && SUPABASE_ANON_KEY.length > 40;
@@ -2933,7 +2933,15 @@ function mensagemErro(e, acao){
   if(c.startsWith('5') || m.includes('timeout') || m.includes('unavailable')) return 'O servidor está com problemas. Tenta daqui a pouco.';
   return 'Não foi possível' + a + ' (' + (c ? c + ' · ' : '') + ((e && e.message) || 'erro desconhecido').slice(0, 80) + ')';
 }
+const _logErros = [];
+function registarLogErro(acao, e){
+  try{
+    _logErros.push(new Date().toLocaleTimeString('pt-PT') + ' · ' + acao + ' · ' + [e && e.code, e && e.message, e && e.details, e && e.hint].filter(Boolean).join(' | '));
+    if(_logErros.length > 8) _logErros.shift();
+  }catch(_){}
+}
 function falhou(acao, e){
+  registarLogErro(acao, e);
   console.error(acao, e);
   showToast(mensagemErro(e, acao ? ' ' + acao : ''), true);
 }
@@ -2961,7 +2969,15 @@ window.addEventListener('online', () => {
 window.addEventListener('beforeunload', (e) => {
   if(!CLIENT_CONTEXT && typeof _pending !== 'undefined' && (_pending || _saving)){ e.preventDefault(); e.returnValue = ''; }
 });
-document.addEventListener('DOMContentLoaded', () => { atualizarBannerOffline(); document.querySelectorAll('.app-versao').forEach(el => { el.textContent = 'Ringue v' + APP_VERSION; }); });
+document.addEventListener('DOMContentLoaded', () => { atualizarBannerOffline(); document.querySelectorAll('.app-versao').forEach(el => {
+    el.textContent = 'Ringue v' + APP_VERSION;
+    el.style.cursor = 'pointer';
+    el.onclick = () => {
+      let rgpd = '—';
+      try{ rgpd = CLIENT_CONTEXT ? (localStorage.getItem(chaveRgpd()) ? 'aceite' : 'por aceitar') : 'n/a'; }catch(_){}
+      alert('Ringue v' + APP_VERSION + '\nPolítica de dados: ' + rgpd + '\nLigação: ' + (navigator.onLine ? 'ok' : 'sem rede') + '\n\nÚltimos erros:\n' + (_logErros.length ? _logErros.join('\n') : '(nenhum)'));
+    };
+  }); });
 
 // Texto curto do erro do servidor (código · motivo), para se perceber o que falhou em vez de um aviso genérico
 function textoErroRpc(error){
@@ -2991,6 +3007,7 @@ async function enviarRegistoPortal(reg){
 }
 // Mostra o erro completo (código, motivo, detalhe) dentro do cartão e deixa copiá-lo para enviar a quem dá suporte
 function mostrarErroCheckin(error){
+  if(error) registarLogErro('check-in', error);
   const box = document.getElementById('checkinErro');
   if(!box) return;
   if(!error){ box.style.display = 'none'; box.textContent = ''; return; }
@@ -3525,7 +3542,7 @@ function pedirConsentimento(){
 }
 async function aceitarConsentimento(){
   const { error } = await sb.rpc('portal_consentir', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug, p_versao: RGPD_VERSAO });
-  if(error) console.error(error); // sem registo no servidor, volta a pedir na próxima entrada
+  if(error){ falhou('registar o consentimento', error); } // sem registo no servidor, volta a pedir na próxima entrada
   else localStorage.setItem(chaveRgpd(), hojeISO());
   closeModal('modalRgpd');
 }
