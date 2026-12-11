@@ -1083,6 +1083,18 @@
         <div class="app-versao" style="text-align:center; font-size:11px; color:var(--muted); margin-top:14px;"></div>
       </div>
 
+      <div class="section-title">Cópias de segurança</div>
+      <div class="card" style="max-width:480px;">
+        <div style="font-size:12px; color:var(--muted); line-height:1.5; margin-bottom:12px;">É feita uma cópia automática todos os dias (guardada 30 dias). Cobre sócios, pagamentos, aulas, planos, presenças e definições. As fotos e os registos de peso dos sócios ficam à parte.</div>
+        <button class="btn-secondary" onclick="criarBackupManual(this)">Criar cópia agora</button>
+        <div id="listaBackups" style="margin-top:14px;"></div>
+      </div>
+
+      <div class="section-title">Histórico de alterações</div>
+      <div class="card" style="max-width:480px;">
+        <div id="listaHistorico"></div>
+      </div>
+
       <div class="section-title">Conta</div>
       <div class="card" style="max-width:480px;">
         <div style="font-size:13px; color:var(--muted); word-break:break-all; margin-bottom:14px;" id="contaEmail">—</div>
@@ -1653,7 +1665,7 @@
    a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
    NUNCA coloques aqui a chave "service_role".
 */
-const APP_VERSION = '2.1.0'; // sobe a cada atualização entregue
+const APP_VERSION = '2.2.0'; // sobe a cada atualização entregue
 const SUPABASE_URL = 'https://domcnmaljzgunxzndwys.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_j-FGWfpfEiSoN4iMVwrR-w_BGOiNYbL';
 const SB_CONFIGURADO = SUPABASE_URL.indexOf('https://') === 0 && SUPABASE_ANON_KEY.length > 40;
@@ -3312,6 +3324,7 @@ function showTab(tabName, btn){
   window.scrollTo({top:0, behavior:'instant'});
   renderAll();
   if(tabName === 'comunicacao') atualizarEstadoNotif();
+  if(tabName === 'ginasio') carregarBackups();
 }
 function showTabMobile(tabName, btn){
   document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
@@ -3322,6 +3335,7 @@ function showTabMobile(tabName, btn){
   window.scrollTo({top:0, behavior:'instant'});
   renderAll();
   if(tabName === 'comunicacao') atualizarEstadoNotif();
+  if(tabName === 'ginasio') carregarBackups();
 }
 function syncBottomNav(tabName){
   document.querySelectorAll('.bottom-nav-item').forEach(n => n.classList.toggle('active', n.dataset.tab === tabName));
@@ -4966,6 +4980,96 @@ function nomeInstrutor(id){
 /* ============================================
    GINÁSIO (config) + BACKUP
    ============================================ */
+// ---- Cópias de segurança e histórico de alterações ----
+const NOMES_AREAS = { socios:'Sócios', pagamentos:'Pagamentos', aulas:'Aulas', instrutores:'Equipa', planosTreino:'Planos de treino', presencas:'Presenças', mensagens:'Mensagens', config:'Definições', saidas:'Saídas' };
+const MOTIVOS_BACKUP = { diario:'Automática', manual:'Manual', antes_restaurar:'Antes de restaurar' };
+function dataHoraCurta(iso){
+  try{ return new Date(iso).toLocaleString('pt-PT', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }); }catch(e){ return iso; }
+}
+async function carregarBackups(){
+  const box = document.getElementById('listaBackups');
+  const hist = document.getElementById('listaHistorico');
+  if(!box || !hist || !sb || !GYM_ID) return;
+  const [b, h] = await Promise.all([
+    sb.from('gyms_backups').select('id, criado, motivo, resumo').eq('gym_id', String(GYM_ID)).order('id', { ascending:false }).limit(10),
+    sb.from('gyms_historico').select('id, criado, mudancas').eq('gym_id', String(GYM_ID)).order('id', { ascending:false }).limit(15)
+  ]);
+  if(b.error){
+    console.error(b.error);
+    box.innerHTML = '<div class="empty-state">Cópias indisponíveis. Corre o ficheiro backups.sql no Supabase.</div>';
+  } else {
+    const l = b.data || [];
+    box.innerHTML = l.length ? l.map(x => `
+      <div class="member-row">
+        <div class="member-info">
+          <div class="member-name">${dataHoraCurta(x.criado)} · ${MOTIVOS_BACKUP[x.motivo] || x.motivo}</div>
+          <div class="member-meta">${(x.resumo && x.resumo.socios) || 0} sócios · ${(x.resumo && x.resumo.pagamentos) || 0} pagamentos · ${(x.resumo && x.resumo.aulas) || 0} aulas</div>
+        </div>
+        <button class="btn-icon-small" onclick="restaurarBackup(${x.id})">Restaurar</button>
+        <button class="btn-icon-small" style="margin-left:6px;" onclick="descarregarBackup(${x.id})">Descarregar</button>
+      </div>`).join('') : '<div class="empty-state">Ainda não há cópias. A primeira é feita esta noite, ou toca em "Criar cópia agora".</div>';
+  }
+  if(h.error){
+    console.error(h.error);
+    hist.innerHTML = '<div class="empty-state">Histórico indisponível. Corre o ficheiro backups.sql no Supabase.</div>';
+  } else {
+    const l = h.data || [];
+    hist.innerHTML = l.length ? l.map(x => {
+      const partes = (x.mudancas || []).filter(m => m.area !== 'registosProgresso').map(m =>
+        (NOMES_AREAS[m.area] || m.area) + ((m.antes !== null && m.antes !== undefined && m.depois !== null && m.antes !== m.depois) ? ` ${m.antes}→${m.depois}` : ''));
+      return `<div class="member-row"><div class="member-info"><div class="member-name">${dataHoraCurta(x.criado)}</div><div class="member-meta">${escapeHtml(partes.join(', ') || '—')}</div></div></div>`;
+    }).join('') : '<div class="empty-state">Ainda não há alterações registadas.</div>';
+  }
+}
+async function criarBackupManual(btn){
+  if(!sb || !GYM_ID) return;
+  if(btn) btn.disabled = true;
+  try{
+    const dados = dadosSemRegistos();
+    const resumo = { socios: dados.socios.length, pagamentos: dados.pagamentos.length, aulas: dados.aulas.length, bytes: JSON.stringify(dados).length };
+    const { error } = await sb.from('gyms_backups').insert({ gym_id: String(GYM_ID), motivo: 'manual', resumo, data: dados });
+    if(error) throw error;
+    showToast('Cópia criada ✅');
+    carregarBackups();
+  }catch(e){ falhou('criar a cópia', e); }
+  finally{ if(btn) btn.disabled = false; }
+}
+async function lerBackup(id){
+  const { data, error } = await sb.from('gyms_backups').select('criado, data').eq('id', id).eq('gym_id', String(GYM_ID)).single();
+  if(error) throw error;
+  return data;
+}
+async function descarregarBackup(id){
+  try{
+    const b = await lerBackup(id);
+    const blob = new Blob([JSON.stringify(b.data)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'ringue-copia-' + String(b.criado).slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }catch(e){ falhou('descarregar a cópia', e); }
+}
+async function restaurarBackup(id){
+  if(!confirm('Restaurar esta cópia?\n\nOs dados atuais (sócios, pagamentos, aulas, planos, definições…) vão ser substituídos pelos da cópia. Antes disso é guardada uma cópia do estado atual, para poderes voltar atrás.')) return;
+  try{
+    const b = await lerBackup(id);
+    // 1) Cópia do estado atual, por segurança
+    const atual = dadosSemRegistos();
+    const { error: e1 } = await sb.from('gyms_backups').insert({ gym_id: String(GYM_ID), motivo: 'antes_restaurar',
+      resumo: { socios: atual.socios.length, pagamentos: atual.pagamentos.length, aulas: atual.aulas.length, bytes: JSON.stringify(atual).length }, data: atual });
+    if(e1) throw e1;
+    // 2) Aplica a cópia (os registos de peso/check-in dos sócios vivem noutra tabela e não mudam)
+    const regs = DATA.registosProgresso;
+    DATA = Object.assign(defaultData(), b.data || {});
+    DATA.registosProgresso = regs;
+    saveData();
+    renderAll();
+    carregarBackups();
+    showToast('Cópia restaurada ✅');
+  }catch(e){ falhou('restaurar a cópia', e); }
+}
+
 function renderGinasioConfig(){
   document.getElementById('cfgNome').value = DATA.config.nome || '';
   document.getElementById('cfgMorada').value = DATA.config.morada || '';
