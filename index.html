@@ -967,6 +967,7 @@
         </select>
         <button class="btn-secondary" onclick="exportarPagamentos()">Exportar CSV</button>
         <label style="display:flex; gap:8px; align-items:center;"><input type="checkbox" id="avisarAtrasos" onchange="ligarAvisos(this.checked)"> Avisar atrasos por notificação</label>
+        <label style="display:flex; gap:8px; align-items:center; margin-top:10px;"><input type="checkbox" id="avisarVencimentos" onchange="ligarAvisosVencimento(this.checked)"> Avisar 3 dias antes de a mensalidade vencer</label>
       </div>
 
       <div class="stats-row" id="pagamentosStats"></div>
@@ -1652,7 +1653,7 @@
    a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
    NUNCA coloques aqui a chave "service_role".
 */
-const APP_VERSION = '2.0.0'; // sobe a cada atualização entregue
+const APP_VERSION = '2.1.0'; // sobe a cada atualização entregue
 const SUPABASE_URL = 'https://domcnmaljzgunxzndwys.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_j-FGWfpfEiSoN4iMVwrR-w_BGOiNYbL';
 const SB_CONFIGURADO = SUPABASE_URL.indexOf('https://') === 0 && SUPABASE_ANON_KEY.length > 40;
@@ -2171,6 +2172,11 @@ function ligarAvisosAulas(ligado){
   DATA.config.avisarAulas = ligado;
   saveData();
   showToast(ligado ? 'Lembretes de aulas ativados' : 'Lembretes de aulas desativados');
+}
+function ligarAvisosVencimento(ligado){
+  DATA.config.avisarVencimentos = ligado;
+  saveData();
+  showToast(ligado ? 'Aviso de vencimento ativado' : 'Aviso de vencimento desativado');
 }
 function ligarAvisos(ligado){
   DATA.config.avisarAtrasos = ligado;
@@ -4638,6 +4644,7 @@ function renderPagamentos(){
     .sort((a,b)=> b.data.localeCompare(a.data));
   PAGAMENTOS_VISTA = lista;
   document.getElementById('avisarAtrasos').checked = !!DATA.config.avisarAtrasos;
+  { const v = document.getElementById('avisarVencimentos'); if(v) v.checked = !!DATA.config.avisarVencimentos; }
   document.getElementById('pagamentosSummary').textContent =
     soAtraso ? 'Em atraso, todos os meses' : mes === 'todos' ? 'Todos os meses' : 'Resumo de ' + nomeMes(mes);
   document.getElementById('pagamentosEmpty').style.display = lista.length ? 'none':'block';
