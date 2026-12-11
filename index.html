@@ -237,6 +237,10 @@
     display:flex; justify-content:center; padding:40px 16px 80px;
   }
   .client-wrap{width:100%; max-width:480px;}
+  /* Acessibilidade */
+  :focus-visible{outline:2px solid var(--lime); outline-offset:2px;}
+  [role="button"]{cursor:pointer;}
+  @media (prefers-reduced-motion: reduce){ *, *::before, *::after{animation:none !important; transition:none !important; scroll-behavior:auto !important;} }
   /* Portal do sócio: separadores */
   .ctab{display:none;}
   .ctab.active{display:block;}
@@ -1481,7 +1485,7 @@
 </div>
 
 <div id="bannerOffline" role="status" aria-live="polite"></div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <!-- ============================================
      VIEW 2 — PORTAL DO CLIENTE (via link pessoal)
@@ -1665,7 +1669,7 @@
    a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
    NUNCA coloques aqui a chave "service_role".
 */
-const APP_VERSION = '2.2.0'; // sobe a cada atualização entregue
+const APP_VERSION = '2.3.0'; // sobe a cada atualização entregue
 const SUPABASE_URL = 'https://domcnmaljzgunxzndwys.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_j-FGWfpfEiSoN4iMVwrR-w_BGOiNYbL';
 const SB_CONFIGURADO = SUPABASE_URL.indexOf('https://') === 0 && SUPABASE_ANON_KEY.length > 40;
@@ -2601,6 +2605,15 @@ function toggleAuth(mode, btn){
 */
 let CLIENT_CONTEXT = null; // { gymId, slug, socio, dadosGinasio }
 
+// Cópia local do portal, para ver o plano e o histórico sem internet
+let MODO_OFFLINE_DADOS = null;   // data/hora da cópia que está a ser mostrada (ou null se os dados são atuais)
+function guardarCachePortal(g, sl, ctx, marca){
+  try{ localStorage.setItem('ringue_portal_' + g + '_' + sl, JSON.stringify({ guardado: new Date().toISOString(), ctx, marca: marca || null })); }catch(e){}
+}
+function lerCachePortal(g, sl){
+  try{ return JSON.parse(localStorage.getItem('ringue_portal_' + g + '_' + sl) || 'null'); }catch(e){ return null; }
+}
+window.addEventListener('online', () => { if(MODO_OFFLINE_DADOS) location.reload(); });   // voltou a rede: carrega os dados atuais
 async function initPortalCliente(){
   const params = new URLSearchParams(window.location.search);
   const gymId = params.get('g');
@@ -2611,12 +2624,14 @@ async function initPortalCliente(){
   content.style.display = 'none';
   CLIENT_CONTEXT = null;
 
+  MODO_OFFLINE_DADOS = null;
+  let falhaDeRede = false;
   if(sb && gymId && slug){
     try{
       const [res, marca] = await Promise.all([ sb.rpc('portal_get', { p_gym: gymId, p_slug: slug }), buscarMarca(gymId) ]);
       const { data, error } = res;
       aplicarTema(marca && marca.cor, marca && marca.fundo);
-      if(error){ console.error(error); }
+      if(error){ console.error(error); falhaDeRede = erroDeRede(error); }
       else if(data){
         CLIENT_CONTEXT = {
           gymId, slug,
@@ -2629,8 +2644,20 @@ async function initPortalCliente(){
             }))
           }
         };
+        guardarCachePortal(gymId, slug, CLIENT_CONTEXT, marca);
       }
-    }catch(e){ console.error(e); }
+    }catch(e){ console.error(e); falhaDeRede = erroDeRede(e); }
+  }
+
+  // Sem rede: mostra a última cópia guardada neste telemóvel (plano, histórico, metas)
+  if(!CLIENT_CONTEXT && (falhaDeRede || navigator.onLine === false)){
+    const c = lerCachePortal(gymId, slug);
+    if(c){
+      CLIENT_CONTEXT = c.ctx;
+      aplicarTema(c.marca && c.marca.cor, c.marca && c.marca.fundo);
+      MODO_OFFLINE_DADOS = c.guardado;
+      atualizarBannerOffline();
+    }
   }
 
   if(!CLIENT_CONTEXT){ notFound.style.display = 'block'; return; }
@@ -2661,8 +2688,9 @@ function graficoPeso(pesos){
 
 // Chat do sócio com o ginásio
 async function carregarChat(){
-  const { data } = await sb.rpc('portal_mensagens', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug });
+  const { data, error } = await sb.rpc('portal_mensagens', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug });
   const lista = document.getElementById('chatLista');
+  if(error){ lista.innerHTML = '<div class="empty-state">' + (erroDeRede(error) ? 'Sem ligação — as mensagens precisam de internet.' : 'Mensagens indisponíveis.') + '</div>'; return; }
   lista.innerHTML = (data || []).map(m => `<div style="display:flex; justify-content:${m.de === 'socio' ? 'flex-end' : 'flex-start'}; margin:6px 0;">
       <div style="max-width:80%; padding:8px 12px; border-radius:12px; background:${m.de === 'socio' ? 'var(--lime)' : 'var(--panel)'}; color:${m.de === 'socio' ? 'var(--on-lime)' : 'inherit'};">${escapeHtml(m.texto)}</div></div>`).join('')
     || '<div class="empty-state">Ainda não há mensagens.</div>';
@@ -2687,7 +2715,13 @@ function copiarTexto(t){
 async function carregarPagamentosPortal(){
   const box = document.getElementById('clientPagamentos');
   if(!box || !sb || !CLIENT_CONTEXT) return;
-  const { data, error } = await sb.rpc('portal_pagamentos', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug });
+  let { data, error } = await sb.rpc('portal_pagamentos', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug });
+  const chavePag = 'ringue_pagcache_' + CLIENT_CONTEXT.gymId + '_' + CLIENT_CONTEXT.slug;
+  let dadosGuardados = false;
+  if(!error && data){ try{ localStorage.setItem(chavePag, JSON.stringify(data)); }catch(e){} }
+  else {
+    try{ const c = JSON.parse(localStorage.getItem(chavePag) || 'null'); if(c){ data = c; error = null; dadosGuardados = true; } }catch(e){}
+  }
   if(error || !data){ console.error(error); box.innerHTML = '<div class="empty-state">Mensalidades indisponíveis.</div>'; return; }
   _pagPortal = data;
   const hoje = hojeISO();
@@ -2721,6 +2755,7 @@ async function carregarPagamentosPortal(){
         <div class="member-meta">${p.estado === 'pago' ? 'Pago em ' : 'Vence '}${formatarData(p.data)}</div>
       </div>${aviso}</div>`;
   }).join('');
+  if(dadosGuardados) html = '<div style="font-size:12px; color:var(--muted); margin-bottom:10px;">Sem ligação — a mostrar os últimos dados guardados.</div>' + html;
   box.innerHTML = html || '<div class="empty-state">Ainda não há mensalidades.</div>';
 }
 async function avisarPagamento(id){
@@ -2739,7 +2774,7 @@ async function carregarAulasPortal(){
   const box = document.getElementById('clientAulas');
   if(!sb || !CLIENT_CONTEXT) return;
   const { data, error } = await sb.rpc('portal_aulas', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug });
-  if(error || !data){ console.error(error); box.innerHTML = '<div class="empty-state">Reservas indisponíveis.</div>'; return; }
+  if(error || !data){ console.error(error); box.innerHTML = '<div class="empty-state">' + (erroDeRede(error) ? 'Sem ligação — as reservas precisam de internet.' : 'Reservas indisponíveis.') + '</div>'; return; }
   const agora = new Date().toTimeString().slice(0,5);
   let html = '';
   for(let n = 0; n < 7; n++){
@@ -3164,7 +3199,10 @@ function atualizarBannerOffline(){
   if(!b) return;
   const offline = navigator.onLine === false;
   const porGuardar = (typeof _pending !== 'undefined' && (_pending || _saving)) && !CLIENT_CONTEXT;
-  if(offline){
+  if(MODO_OFFLINE_DADOS){
+    b.textContent = 'Sem ligação — dados guardados em ' + dataHoraCurta(MODO_OFFLINE_DADOS) + '. Registos, reservas e mensagens precisam de internet.';
+    b.classList.add('show');
+  } else if(offline){
     b.textContent = porGuardar ? 'Sem ligação — as alterações ficam por guardar até voltares a ter rede.' : 'Sem ligação à internet. Algumas ações não vão funcionar.';
     b.classList.add('show');
   } else if(porGuardar && _falhasGuardar > 0){
@@ -4980,9 +5018,63 @@ function nomeInstrutor(id){
 /* ============================================
    GINÁSIO (config) + BACKUP
    ============================================ */
+// ---- Acessibilidade (leitores de ecrã e teclado) ----
+// Corre sobre toda a página e volta a correr quando o conteúdo muda (as listas são geradas dinamicamente).
+let _idAcess = 0;
+const NOMES_ICONES = { '×':'Fechar', '✕':'Fechar', '✖':'Fechar', '−':'Diminuir', '-':'Diminuir', '+':'Aumentar', '‹':'Anterior', '›':'Seguinte', '←':'Anterior', '→':'Seguinte' };
+function melhorarAcessibilidade(){
+  // 1) Elementos clicáveis que não são botões: passam a ser focáveis e com função de botão
+  document.querySelectorAll('[onclick]:not(button):not(a):not(input):not(select):not(textarea):not(label):not(.modal-overlay):not([role])').forEach(el => {
+    el.setAttribute('role', 'button');
+    if(!el.hasAttribute('tabindex')) el.tabIndex = 0;
+  });
+  // 2) Etiquetas ligadas aos campos
+  document.querySelectorAll('label.form-label:not([for])').forEach(l => {
+    const campo = l.parentElement && l.parentElement.querySelector('input, select, textarea');
+    if(!campo) return;
+    if(!campo.id) campo.id = 'campo-' + (++_idAcess);
+    l.htmlFor = campo.id;
+  });
+  // 3) Botões só com símbolo: nome para leitores de ecrã
+  document.querySelectorAll('button:not([aria-label])').forEach(b => {
+    const t = (b.textContent || '').trim();
+    if(NOMES_ICONES[t]) b.setAttribute('aria-label', NOMES_ICONES[t]);
+    else if(!t && b.title) b.setAttribute('aria-label', b.title);
+  });
+  // 4) Janelas (modais)
+  document.querySelectorAll('.modal-overlay:not([role])').forEach(m => {
+    m.setAttribute('role', 'dialog');
+    m.setAttribute('aria-modal', 'true');
+    const tit = m.querySelector('.modal-title');
+    if(tit){ if(!tit.id) tit.id = 'tit-modal-' + (++_idAcess); m.setAttribute('aria-labelledby', tit.id); }
+  });
+  // 5) Separador atual nas barras de navegação
+  document.querySelectorAll('.bottom-nav-item, .client-nav-item, .nav-item').forEach(el => {
+    if(el.classList.contains('active')) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
+  });
+  // 6) Imagens sem descrição
+  document.querySelectorAll('img:not([alt])').forEach(i => i.setAttribute('alt', ''));
+}
+let _acessTimer = null;
+function agendarAcessibilidade(){ clearTimeout(_acessTimer); _acessTimer = setTimeout(melhorarAcessibilidade, 250); }
+document.addEventListener('DOMContentLoaded', () => {
+  melhorarAcessibilidade();
+  new MutationObserver(agendarAcessibilidade).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+});
+// Teclado: Enter/Espaço ativam os "botões"; Esc fecha a janela aberta
+document.addEventListener('keydown', (e) => {
+  if((e.key === 'Enter' || e.key === ' ') && e.target && e.target.getAttribute && e.target.getAttribute('role') === 'button' && !/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(e.target.tagName)){
+    e.preventDefault(); e.target.click();
+  } else if(e.key === 'Escape'){
+    const m = document.querySelector('.modal-overlay.active');
+    if(m && m.id) closeModal(m.id);
+  }
+});
+
 // ---- Cópias de segurança e histórico de alterações ----
 const NOMES_AREAS = { socios:'Sócios', pagamentos:'Pagamentos', aulas:'Aulas', instrutores:'Equipa', planosTreino:'Planos de treino', presencas:'Presenças', mensagens:'Mensagens', config:'Definições', saidas:'Saídas' };
 const MOTIVOS_BACKUP = { diario:'Automática', manual:'Manual', antes_restaurar:'Antes de restaurar' };
+function pl(n, um, varios){ return n + ' ' + (n === 1 ? um : varios); }
 function dataHoraCurta(iso){
   try{ return new Date(iso).toLocaleString('pt-PT', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }); }catch(e){ return iso; }
 }
@@ -5003,7 +5095,7 @@ async function carregarBackups(){
       <div class="member-row">
         <div class="member-info">
           <div class="member-name">${dataHoraCurta(x.criado)} · ${MOTIVOS_BACKUP[x.motivo] || x.motivo}</div>
-          <div class="member-meta">${(x.resumo && x.resumo.socios) || 0} sócios · ${(x.resumo && x.resumo.pagamentos) || 0} pagamentos · ${(x.resumo && x.resumo.aulas) || 0} aulas</div>
+          <div class="member-meta">${pl((x.resumo && x.resumo.socios) || 0, 'sócio', 'sócios')} · ${pl((x.resumo && x.resumo.pagamentos) || 0, 'pagamento', 'pagamentos')} · ${pl((x.resumo && x.resumo.aulas) || 0, 'aula', 'aulas')}</div>
         </div>
         <button class="btn-icon-small" onclick="restaurarBackup(${x.id})">Restaurar</button>
         <button class="btn-icon-small" style="margin-left:6px;" onclick="descarregarBackup(${x.id})">Descarregar</button>
