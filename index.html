@@ -301,6 +301,7 @@
     cursor:pointer; margin-top:6px; transition:transform .15s;
   }
   .btn-block:hover{transform:translateY(-1px);}
+  .btn-block.desligado{background:var(--panel-2); color:var(--white); border:1px solid var(--line);}
 
   .section-title{
     font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em;
@@ -1589,7 +1590,7 @@
    a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
    NUNCA coloques aqui a chave "service_role".
 */
-const APP_VERSION = '1.7.3'; // sobe a cada atualização entregue
+const APP_VERSION = '1.8.0'; // sobe a cada atualização entregue
 const SUPABASE_URL = 'https://domcnmaljzgunxzndwys.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_j-FGWfpfEiSoN4iMVwrR-w_BGOiNYbL';
 const SB_CONFIGURADO = SUPABASE_URL.indexOf('https://') === 0 && SUPABASE_ANON_KEY.length > 40;
@@ -1793,9 +1794,12 @@ function atualizarEstadoNotif(){
     const contaLigada = gestor ? !!USER_ID : !!CLIENT_CONTEXT;
     const valor = lerFlagNotif(chave) || '';
     const registadoParaEstaConta = contaLigada && valor.endsWith('|' + idContaPush(gestor));
-    const ligado = perm === 'granted' && registadoParaEstaConta && !_registoFalhou;
-    b.classList.toggle('ativo', ligado);
-    if(perm === 'denied') b.textContent = '🔕 Bloqueadas no telemóvel';
+    const desligado = estaDesligado(gestor);                       // o utilizador desativou-as de propósito
+    const ligado = !desligado && perm === 'granted' && registadoParaEstaConta && !_registoFalhou;
+    b.classList.toggle('ativo', ligado);                            // gestor: verde quando ativas, cinzento quando não
+    b.classList.toggle('desligado', !gestor && !ligado);            // sócio: igual (cinzento quando não ativas)
+    if(desligado) b.textContent = texto;
+    else if(perm === 'denied') b.textContent = '🔕 Bloqueadas no telemóvel';
     else if(perm === 'granted' && registadoParaEstaConta) b.textContent = _registoFalhou ? '⚠️ Toca para religar as notificações' : '🔔 Notificações ativas';
     else if(perm === 'granted' && contaLigada && !_registoFalhou && valor) b.textContent = '🔔 A ligar notificações…';
     else b.textContent = texto;
@@ -1813,6 +1817,7 @@ async function verificarSubscricaoPush(){
     const sub = await reg?.pushManager?.getSubscription();
     const gestor = !CLIENT_CONTEXT;
     if(gestor ? !USER_ID : false) return;
+    if(estaDesligado(gestor)) return;
     const valor = lerFlagNotif(gestor ? 'ringue_push_gestor' : 'ringue_push_socio') || '';
     // Só repara se já houve registo antes neste aparelho (não cria subscrições sem o utilizador pedir)
     if(valor && (!sub || valor !== sub.endpoint + '|' + idContaPush(gestor))) religarPushAtivo();
@@ -1828,16 +1833,54 @@ async function testarNotificacao(){
     showToast('Fecha a app. Vais receber uma notificação em 10 segundos.');
   }catch(e){ falhou('testar as notificações', e); }
 }
+// "Desligado" = o utilizador tocou para desativar neste telemóvel; a app não volta a ligar sozinha
+function estaDesligado(gestor){ try{ return localStorage.getItem(gestor ? 'ringue_push_off_gestor' : 'ringue_push_off_socio') === '1'; }catch(e){ return false; } }
+function definirDesligado(gestor, sim){
+  try{
+    const k = gestor ? 'ringue_push_off_gestor' : 'ringue_push_off_socio';
+    if(sim) localStorage.setItem(k, '1'); else localStorage.removeItem(k);
+  }catch(e){}
+}
+// O botão liga e desliga: ativas -> toca -> desativa (cinzento); desativas -> toca -> ativa (verde)
 async function ativarNotificacoes(gestor){
   if(!sb) return;
+  gestor = !!gestor;
   if(!gestor && !CLIENT_CONTEXT){ showToast('Abre o teu link de sócio para ativar as notificações'); return; }
+  const b = document.getElementById(gestor ? 'btnNotifGestor' : 'btnNotifSocio');
+  const ligadoAgora = !estaDesligado(gestor) && Notification.permission === 'granted'
+    && (lerFlagNotif(gestor ? 'ringue_push_gestor' : 'ringue_push_socio') || '').endsWith('|' + idContaPush(gestor)) && !_registoFalhou;
+  if(ligadoAgora){ await desativarNotificacoes(gestor); return; }
   try{
     const sub = await subscreverPush();
     if(!sub) return;
-    await registarPushComRetry(sub, !!gestor);
+    definirDesligado(gestor, false);
+    await registarPushComRetry(sub, gestor);
     _registoFalhou = false;
     showToast('Notificações ativadas');
   }catch(e){ falhou('ativar as notificações', e); }
+  finally{ atualizarEstadoNotif(); }
+}
+async function desativarNotificacoes(gestor){
+  if(!confirm('Desativar as notificações neste telemóvel?')) return;
+  try{
+    definirDesligado(gestor, true);
+    try{ localStorage.removeItem(gestor ? 'ringue_push_gestor' : 'ringue_push_socio'); }catch(e){}
+    atualizarEstadoNotif();
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = await reg?.pushManager?.getSubscription();
+    if(sub){
+      // 1) tira este telemóvel da lista do servidor
+      const { error } = gestor
+        ? await sb.rpc('gestor_push_remover', { p_endpoint: sub.endpoint })
+        : await sb.rpc('portal_push_remover', { p_gym: CLIENT_CONTEXT.gymId, p_slug: CLIENT_CONTEXT.slug, p_endpoint: sub.endpoint });
+      if(error) console.error('Remover registo de notificações', error);
+      // 2) cancela a subscrição no telemóvel, a não ser que a outra conta (gestor/sócio) neste aparelho a use
+      let outraAtiva = false;
+      try{ outraAtiva = !!localStorage.getItem(gestor ? 'ringue_push_socio' : 'ringue_push_gestor') && !estaDesligado(!gestor); }catch(e){}
+      if(!outraAtiva) await sub.unsubscribe();
+    }
+    showToast('Notificações desativadas');
+  }catch(e){ falhou('desativar as notificações', e); }
   finally{ atualizarEstadoNotif(); }
 }
 // Ao entrar (gestor ou sócio): se a licença já foi dada, volta a ligar este aparelho à conta, sem perguntar nada
@@ -1847,6 +1890,7 @@ async function sincronizarPush(gestor, silencioso){
     if(typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
     if(!gestor && !CLIENT_CONTEXT) return;
     if(gestor && !USER_ID) return;
+    if(estaDesligado(gestor)) return;   // desativadas de propósito: não religar
     const sub = await obterSubscricaoPush();
     await registarPushComRetry(sub, !!gestor);
     _registoFalhou = false;
