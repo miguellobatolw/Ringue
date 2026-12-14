@@ -1363,7 +1363,7 @@
       <button class="modal-close" onclick="closeModal('modalPinPT')">✕</button>
     </div>
     <div class="form-row" style="margin-bottom:0;">
-      <label class="form-label" for="pinPTInput">PIN (4 a 6 números)</label>
+      <label class="form-label" for="pinPTInput">PIN (6 números)</label>
       <input class="form-input" id="pinPTInput" type="password" inputmode="numeric" maxlength="6"
              autocomplete="new-password" placeholder="••••"
              oninput="this.value=this.value.replace(/[^0-9]/g,'')"
@@ -5454,13 +5454,17 @@ function escapeHtml(str){
    ÁREA DO PT — link ?g=<ginásio>&pt=<instrutor> + PIN
    ============================================
    O PIN nunca está no código: fica guardado cifrado no Supabase e é
-   verificado por uma função segura (5 falhas = bloqueio de 15 minutos).
+   verificado por uma função segura (5 falhas = bloqueio de 15 minutos, depois 1 hora, depois 24 horas).
    O PT só vê as suas aulas, os sócios inscritos nelas e os planos de
    treino desses sócios — sem contactos nem pagamentos.
 */
 let PT_LINK = null;      // { gymId, instrutorId } vindo do link
 let PT_CONTEXT = null;   // { gymId, instrutorId, pin, dados } — só em memória
 let PT_PINS = [];        // ids dos instrutores com PIN (lado do gerente)
+function textoEspera(min){
+  min = Number(min) || 0;
+  return min >= 120 ? Math.ceil(min / 60) + ' horas' : min + ' min';
+}
 
 function alternarPapel(papel){
   document.querySelectorAll('.login-roles button').forEach(b => b.classList.toggle('active', b.dataset.role === papel));
@@ -5477,7 +5481,7 @@ function mostrarErroPT(msg){
 function traduzirMotivoPT(d){
   switch(d && d.motivo){
     case 'pin_incorreto': return 'PIN incorreto. Restam ' + d.restantes + ' tentativa(s).';
-    case 'bloqueado': return 'Demasiadas tentativas. Tenta de novo daqui a ' + d.minutos + ' min.';
+    case 'bloqueado': return 'Demasiadas tentativas. Tenta de novo daqui a ' + textoEspera(d.minutos) + '. Se for urgente, pede ao gerente para mudar o teu PIN.';
     case 'sem_pin': return 'Ainda não tens PIN. Pede ao gerente para o definir.';
     default: return 'Link inválido. Pede um novo link ao gerente.';
   }
@@ -5618,7 +5622,7 @@ async function guardarPinPT(){
   const btn = document.getElementById('pinPTBtn');
   if(!id || btn.disabled) return;
   const pin = document.getElementById('pinPTInput').value.trim();
-  if(!/^[0-9]{4,6}$/.test(pin)){ erroEl.textContent = 'O PIN tem de ter 4 a 6 números.'; return; }
+  if(!/^[0-9]{6}$/.test(pin)){ erroEl.textContent = 'O PIN tem de ter 6 números.'; return; }
   btn.disabled = true;
   erroEl.textContent = '';
   await aguardarGravacao(); // o instrutor tem de já estar guardado na nuvem
