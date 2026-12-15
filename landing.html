@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ringue — Pára de perder sócios em silêncio</title>
+<meta name="description" content="O Ringue avisa-te quem não pagou, quem faltou e quem está prestes a desistir, e deixa-te falar com eles em 1 toque pelo WhatsApp. Gestão de ginásios no telemóvel.">
+<meta property="og:title" content="Ringue — Gestão de ginásios que não deixa sócios fugir">
+<meta property="og:description" content="Alertas automáticos, portal do sócio, planos de treino, reservas e pagamentos. Tudo no telemóvel.">
+<meta name="theme-color" content="#151513">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23C6F135'/%3E%3Ctext x='32' y='47' font-size='44' font-family='Arial Black' text-anchor='middle' fill='%23151513'%3ER%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#151513;--panel:#1F1F1A;--panel2:#262620;--line:#2c2c25;--muted:#9a9a8c;--white:#F6F6EE;--accent:#C6F135;--on:#151513;--warn:#E8704A}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--ink);color:var(--white);font-family:Inter,system-ui,sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+.display{font-family:'Bebas Neue',Impact,sans-serif;letter-spacing:.02em;font-weight:400}
+.btn{display:inline-block;background:var(--accent);color:var(--on);font-weight:700;padding:14px 24px;border-radius:12px;border:0;font-size:15px;cursor:pointer;transition:transform .15s,filter .15s}
+.btn:hover{transform:translateY(-2px);filter:brightness(1.08)}
+.btn.ghost{background:transparent;color:var(--white);border:1px solid var(--line)}
+.btn.ghost:hover{border-color:var(--accent);color:var(--accent)}
+nav{position:sticky;top:0;z-index:20;background:rgba(21,21,19,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+.logo{display:flex;align-items:center;gap:10px;font-size:26px}
+.logo i{width:32px;height:32px;border-radius:9px;background:var(--accent);color:var(--on);display:grid;place-items:center;font-style:normal;font-size:22px}
+nav .btn{padding:10px 18px;font-size:14px}
+.hero{padding:64px 0 40px;display:grid;gap:40px;grid-template-columns:1.1fr .9fr;align-items:center}
+.tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);padding:6px 12px;border-radius:100px;margin-bottom:18px}
+h1{font-size:clamp(46px,8vw,84px);line-height:.95;margin-bottom:20px}
+h1 em{font-style:normal;color:var(--accent)}
+.lead{font-size:18px;color:#cfcfc2;max-width:520px;margin-bottom:28px}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.note{font-size:13px;color:var(--muted)}
+.phone{background:var(--panel);border:1px solid var(--line);border-radius:30px;padding:18px;max-width:340px;margin:0 auto;box-shadow:0 30px 80px rgba(0,0,0,.5);position:relative}
+.phone:before{content:"";display:block;width:70px;height:5px;border-radius:5px;background:var(--line);margin:0 auto 16px}
+.ph-t{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.al{background:var(--panel2);border-radius:14px;padding:12px;margin-bottom:10px;display:flex;gap:10px;align-items:center}
+.av{width:36px;height:36px;border-radius:50%;background:color-mix(in srgb,var(--accent) 20%,var(--panel));color:var(--accent);display:grid;place-items:center;font-weight:700;font-size:13px;flex-shrink:0}
+.al b{display:block;font-size:13px}
+.al span{font-size:11px;color:var(--muted)}
+.al .wa{margin-left:auto;background:var(--accent);color:var(--on);font-size:10px;font-weight:700;padding:6px 9px;border-radius:8px}
+.pal{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:14px;font-size:12px;color:var(--muted)}
+.pal button{width:22px;height:22px;border-radius:50%;border:2px solid transparent;cursor:pointer}
+.pal button.on{border-color:var(--white)}
+section{padding:72px 0}
+.alt{background:var(--panel);border-block:1px solid var(--line)}
+h2{font-size:clamp(36px,5.5vw,56px);line-height:1;margin-bottom:14px}
+.sub{color:var(--muted);max-width:560px;margin-bottom:38px;font-size:17px}
+.grid{display:grid;gap:16px}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px}
+.alt .card{background:var(--ink)}
+.card h3{font-size:18px;margin-bottom:8px}
+.card p{color:var(--muted);font-size:14.5px}
+.num{font-family:'Bebas Neue';font-size:30px;color:var(--accent);display:block;margin-bottom:6px}
+.steps .card{position:relative}
+.list{list-style:none;display:grid;gap:12px}
+.list li{padding-left:28px;position:relative;color:#cfcfc2}
+.list li:before{content:"✓";position:absolute;left:0;color:var(--accent);font-weight:800}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chips span{border:1px solid var(--line);border-radius:100px;padding:8px 16px;font-size:14px;color:#cfcfc2}
+details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:12px}
+summary:after{content:"+";color:var(--accent);font-size:20px;line-height:1}
+details[open] summary:after{content:"–"}
+details p{color:var(--muted);margin-top:12px;font-size:15px}
+form{display:grid;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:26px}
+label{font-size:12px;font-weight:600;color:var(--muted);display:block;margin-bottom:6px}
+input,select{width:100%;background:var(--ink);border:1px solid var(--line);color:var(--white);padding:13px 14px;border-radius:10px;font:inherit;font-size:15px}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
+.mail{display:block;text-align:center;font-size:13px;color:var(--muted);margin-top:4px}
+.mail a{color:var(--accent);text-decoration:underline}
+footer{padding:36px 0;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media(max-width:860px){
+ .hero{grid-template-columns:1fr;padding-top:36px}
+ .g3,.g4,.two{grid-template-columns:1fr}
+ section{padding:52px 0}
+}
+@media(min-width:561px) and (max-width:860px){.g4{grid-template-columns:1fr 1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <a class="logo display" href="#topo"><i>R</i>RINGUE</a>
+  <a class="btn" href="#contacto">Pedir demonstração</a>
+</div></nav>
+
+<header class="wrap hero" id="topo">
+  <div>
+    <span class="tag">Gestão de ginásios no telemóvel</span>
+    <h1 class="display">Pára de perder sócios <em>em silêncio.</em></h1>
+    <p class="lead">O Ringue mostra-te todos os dias quem não pagou, quem faltou e quem está prestes a desistir, e deixa-te falar com eles em 1 toque pelo WhatsApp.</p>
+    <div class="cta">
+      <a class="btn" href="#contacto">Pedir demonstração</a>
+      <a class="btn ghost" href="#como">Ver como funciona</a>
+    </div>
+    <p class="note">Funciona no telemóvel · Sem instalar nada · Os teus sócios não precisam de criar conta</p>
+  </div>
+  <div>
+    <div class="phone" aria-label="Exemplo do ecrã de alertas">
+      <div class="ph-t">Alertas · exemplo</div>
+      <div class="al"><div class="av">M</div><div><b>Marta — pagamento em atraso</b><span>Mensalidade vencida há 6 dias</span></div><div class="wa">WhatsApp</div></div>
+      <div class="al"><div class="av">R</div><div><b>Rui — faltou às últimas 3 aulas</b><span>Inscrito em Boxe Funcional</span></div><div class="wa">WhatsApp</div></div>
+      <div class="al"><div class="av">J</div><div><b>Joana — sem treinar há 12 dias</b><span>Em risco de abandono</span></div><div class="wa">WhatsApp</div></div>
+      <div class="pal" id="pal">A tua cor:
+        <button data-c="#C6F135" data-o="#151513" class="on" style="background:#C6F135" aria-label="Lima"></button>
+        <button data-c="#E5484D" data-o="#fff" style="background:#E5484D" aria-label="Vermelho"></button>
+        <button data-c="#3B9BFF" data-o="#fff" style="background:#3B9BFF" aria-label="Azul"></button>
+        <button data-c="#FF5FA2" data-o="#151513" style="background:#FF5FA2" aria-label="Rosa"></button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section class="alt"><div class="wrap">
+  <h2 class="display">Um sócio não desaparece de um dia para o outro</h2>
+  <p class="sub">Primeiro falha uma aula, depois duas, depois deixa de aparecer. O Ringue avisa-te enquanto ainda vais a tempo.</p>
+  <div class="grid g3">
+    <div class="card"><span class="num">01</span><h3>Vê o problema antes de ele sair</h3><p>Pagamentos em atraso, sócios em risco, inativos e faltas seguidas, ordenados por prioridade.</p></div>
+    <div class="card"><span class="num">02</span><h3>Menos tempo em papéis</h3><p>Presenças, pagamentos, planos de treino e mensagens no mesmo sítio, no telemóvel.</p></div>
+    <div class="card"><span class="num">03</span><h3>Sócios mais ligados ao ginásio</h3><p>Cada sócio tem o seu portal: plano de treino, check-in com foto, reservas e conversa contigo.</p></div>
+  </div>
+</div></section>
+
+<section id="funcionalidades"><div class="wrap">
+  <h2 class="display">Tudo o que o teu ginásio usa, num só sítio</h2>
+  <p class="sub">Pensado para boxe, funcional, CrossFit, yoga e estúdios que querem acompanhar cada sócio de perto.</p>
+  <div class="grid g4">
+    <div class="card"><h3>Alertas automáticos</h3><p>Pagamento em atraso, risco de abandono, inatividade e faltas, com mensagem pronta para o WhatsApp.</p></div>
+    <div class="card"><h3>Portal do sócio</h3><p>Um link pessoal por sócio. Sem app para instalar e sem conta para criar.</p></div>
+    <div class="card"><h3>Planos de treino</h3><p>Escolhe exercícios de uma biblioteca, arrasta para ordenar e o sócio vê no telemóvel.</p></div>
+    <div class="card"><h3>Check-in por QR</h3><p>QR na receção para registar presenças, e o sócio pode juntar uma foto do treino.</p></div>
+    <div class="card"><h3>Aulas e reservas</h3><p>Horário por dias da semana, reservas dos sócios e lista de espera automática.</p></div>
+    <div class="card"><h3>Pagamentos</h3><p>Mensalidades, estado de cada sócio, comprovativos em PDF e pagamentos online.</p></div>
+    <div class="card"><h3>A tua marca</h3><p>O teu nome, o teu logótipo e as cores do ginásio, também no portal dos sócios.</p></div>
+    <div class="card"><h3>Notificações e chat</h3><p>Avisa os sócios de aulas e vencimentos e conversa com eles dentro da app.</p></div>
+  </div>
+</div></section>
+
+<section class="alt" id="como"><div class="wrap">
+  <h2 class="display">Começa em minutos</h2>
+  <p class="sub">Sem instalações, sem equipamento e sem formação.</p>
+  <div class="grid g3 steps">
+    <div class="card"><span class="num">1</span><h3>Cria a conta do ginásio</h3><p>Entras com email ou Google e personalizas o nome, o logótipo e as cores.</p></div>
+    <div class="card"><span class="num">2</span><h3>Adiciona sócios e aulas</h3><p>Registas quem treina, em que aulas está inscrito e o plano de cada um.</p></div>
+    <div class="card"><span class="num">3</span><h3>Envia o link a cada sócio</h3><p>Pronto. Eles acompanham a evolução e tu passas a ver os alertas todos os dias.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap two">
+  <div>
+    <h2 class="display">Os dados são teus e dos teus sócios</h2>
+    <p class="sub" style="margin-bottom:0">Tratamos a privacidade como parte do produto, não como um extra.</p>
+  </div>
+  <ul class="list">
+    <li>Cada ginásio só vê os seus próprios dados, separados dos de qualquer outro.</li>
+    <li>Fotos e registos de evolução são opcionais e só ficam guardados com o consentimento do sócio.</li>
+    <li>Cada instrutor entra com um PIN pessoal e vê apenas os sócios das suas aulas.</li>
+    <li>Cópias de segurança e exportação dos teus dados quando quiseres.</li>
+  </ul>
+</div></section>
+
+<section class="alt"><div class="wrap">
+  <h2 class="display">Feito para ginásios como o teu</h2>
+  <p class="sub">Dos estúdios pequenos aos ginásios com várias aulas por dia.</p>
+  <div class="chips"><span>Boxe</span><span>Funcional</span><span>CrossFit</span><span>Yoga</span><span>Pilates</span><span>Personal training</span><span>Ginásios de bairro</span></div>
+</div></section>
+
+<section><div class="wrap" style="max-width:760px">
+  <h2 class="display">Perguntas frequentes</h2>
+  <p class="sub">O essencial antes de decidires.</p>
+  <details><summary>Os meus sócios precisam de instalar alguma coisa?</summary><p>Não. Recebem um link pessoal e abrem no telemóvel. Se quiserem, podem instalá-lo no ecrã inicial como uma app.</p></details>
+  <details><summary>Posso usar o logótipo e as cores do meu ginásio?</summary><p>Sim. O nome, o logótipo e a cor de destaque são tuas, e aparecem também no portal dos sócios.</p></details>
+  <details><summary>Funciona com o WhatsApp que já uso?</summary><p>Sim. Os alertas abrem o teu WhatsApp com a mensagem já escrita, tu só confirmas o envio.</p></details>
+  <details><summary>Os instrutores também usam?</summary><p>Sim. Cada instrutor tem o seu acesso com PIN e vê os sócios e planos das suas aulas.</p></details>
+  <details><summary>Quanto custa?</summary><p>Pede uma demonstração e dizemos-te o preço adequado ao tamanho do teu ginásio.</p></details>
+</div></section>
+
+<section class="alt" id="contacto"><div class="wrap" style="max-width:640px">
+  <h2 class="display" style="text-align:center">Vê o Ringue a funcionar no teu ginásio</h2>
+  <p class="sub" style="text-align:center;margin-inline:auto">Preenche e abrimos uma conversa no WhatsApp com a tua mensagem já escrita.</p>
+  <form id="f" onsubmit="return enviar(event)">
+    <div><label for="n">O teu nome</label><input id="n" required autocomplete="name"></div>
+    <div><label for="g">Nome do ginásio</label><input id="g" required></div>
+    <div><label for="s">Quantos sócios tem, mais ou menos?</label>
+      <select id="s"><option>até 50</option><option>50 a 150</option><option selected>150 a 300</option><option>mais de 300</option></select></div>
+    <button class="btn" type="submit">Pedir demonstração no WhatsApp</button>
+    <span class="mail">Prefere email? <a id="em" href="#">Escreve-nos</a></span>
+  </form>
+</div></section>
+
+<footer><div class="wrap">
+  <span class="logo display" style="font-size:20px">RINGUE</span>
+  <span>Gestão de ginásios · <a id="em2" href="#" style="text-decoration:underline">contacto</a></span>
+</div></footer>
+
+<script>
+/* ===== CONFIGURA AQUI ===== */
+const WHATSAPP = '351900000000';        // número com indicativo, sem + nem espaços
+const EMAIL    = 'ola@exemplo.pt';      // email de contacto
+/* ========================== */
+
+function enviar(e){
+  e.preventDefault();
+  const n = document.getElementById('n').value.trim();
+  const g = document.getElementById('g').value.trim();
+  const s = document.getElementById('s').value;
+  const msg = 'Olá! Sou ' + n + ', do ginásio ' + g + ' (' + s + ' sócios). Gostava de ver uma demonstração do Ringue.';
+  window.open('https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+  return false;
+}
+const assunto = encodeURIComponent('Demonstração do Ringue');
+['em','em2'].forEach(id => document.getElementById(id).href = 'mailto:' + EMAIL + '?subject=' + assunto);
+
+document.querySelectorAll('#pal button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#pal button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  const r = document.documentElement.style;
+  r.setProperty('--accent', b.dataset.c);
+  r.setProperty('--on', b.dataset.o);
+}));
+</script>
+</body>
+</html>
