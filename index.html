@@ -866,6 +866,8 @@
           <option value="inativo">Inativo</option>
         </select>
         <button class="btn-secondary" onclick="exportarSocios()">Exportar CSV</button>
+        <button class="btn-secondary" onclick="document.getElementById('ficheiroSocios').click()">Importar CSV</button>
+        <input type="file" id="ficheiroSocios" accept=".csv,text/csv,text/plain" hidden onchange="importarSocios(event)">
       </div>
       <div class="card" style="padding:0;">
         <table class="data-table">
@@ -875,6 +877,18 @@
           <tbody id="sociosTableBody"></tbody>
         </table>
         <div class="empty-state" id="sociosEmpty" style="display:none;">Nenhum sócio encontrado.</div>
+      </div>
+
+      <div class="section-title">Aulas experimentais</div>
+      <div class="card">
+        <div class="form-grid">
+          <div class="form-row"><input class="form-input" id="expNome" placeholder="Nome" maxlength="80" aria-label="Nome do interessado"></div>
+          <div class="form-row"><input class="form-input" id="expContacto" type="tel" placeholder="Telemóvel" maxlength="20" aria-label="Telemóvel"></div>
+          <div class="form-row"><label class="form-label" for="expData">Data da aula</label><input class="form-input" id="expData" type="date"></div>
+          <div class="form-row"><input class="form-input" id="expNota" placeholder="Nota (ex.: aula das 19h)" maxlength="120" aria-label="Nota"></div>
+        </div>
+        <button class="btn-secondary" type="button" onclick="adicionarInteressado()">Marcar aula experimental</button>
+        <div id="expLista" style="margin-top:12px;"></div>
       </div>
     </div>
 
@@ -1093,6 +1107,10 @@
           <input class="form-input" id="cfgPagIban" placeholder="IBAN (ex.: PT50 0000 0000 0000 0000 0000 0)" style="margin-bottom:8px;">
           <input class="form-input" id="cfgPagTitular" placeholder="Titular da conta" style="margin-bottom:8px;">
           <input class="form-input" id="cfgPagNota" placeholder="Nota (ex.: indica o teu nome na descrição)" maxlength="140">
+        </div>
+        <div class="form-row">
+          <label class="form-label">Graus ou cintos (um por linha)</label>
+          <textarea class="form-input" id="cfgGraus" rows="5" placeholder="Branco&#10;Azul&#10;Roxo"></textarea>
           <div style="font-size:12px; color:var(--muted); margin-top:6px; line-height:1.5;">Os sócios veem estes dados junto às mensalidades e podem avisar-te com "Já paguei". Deixa em branco o que não usares.</div>
         </div>
         <button class="btn-block" onclick="saveGinasioConfig()">Guardar definições</button>
@@ -1202,6 +1220,30 @@
       <label class="form-label">Data da última visita</label>
       <input class="form-input" type="date" id="socioUltimaVisita">
     </div>
+    <div class="form-row">
+      <label class="form-label">Data de nascimento (opcional)</label>
+      <input class="form-input" type="date" id="socioNascimento">
+    </div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label class="form-label">Grau / cinto</label>
+        <input class="form-input" id="socioGrau" list="listaGraus" placeholder="Opcional" maxlength="40" autocomplete="off">
+        <datalist id="listaGraus"></datalist>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Última graduação</label>
+        <input class="form-input" type="date" id="socioGrauData">
+      </div>
+      <div class="form-row">
+        <label class="form-label">Seguro válido até</label>
+        <input class="form-input" type="date" id="socioSeguro">
+      </div>
+      <div class="form-row">
+        <label class="form-label">Exame médico válido até</label>
+        <input class="form-input" type="date" id="socioExame">
+      </div>
+    </div>
+    <div class="form-row" id="socioTreinos" style="font-size:13px; color:var(--muted);"></div>
     <div class="form-row" id="socioAulasWrap" style="display:none;">
       <label class="form-label">Aulas em que está inscrito</label>
       <div id="socioAulasLista" style="font-size:13px; color:var(--muted);"></div>
@@ -1546,6 +1588,7 @@
       </div>
 
       <div class="section-title">A tua semana</div>
+      <div class="card" style="background:var(--panel); display:none;" id="clientGrau"></div>
       <div class="card" style="background:var(--panel);" id="clientMeta"></div>
 
       <div class="section-title">Check-in de hoje</div>
@@ -1734,7 +1777,7 @@
    a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
    NUNCA coloques aqui a chave "service_role".
 */
-const APP_VERSION = '2.11.0';
+const APP_VERSION = '2.15.0';
 // Nomes (slug) das Edge Functions da Eupago no Supabase
 const FN_EUPAGO = 'clever-task';
 const FN_EUPAGO_AVISO = 'rapid-task'; // sobe a cada atualização entregue
@@ -2441,7 +2484,8 @@ function defaultData(){
     registosProgresso: [],
     planosTreino: [],
     presencas: [],
-    saidas: []
+    saidas: [],
+    interessados: []
   };
 }
 function diasAtras(n){
@@ -3000,6 +3044,17 @@ function inicioDaSemana(iso){
   const d = new Date(iso + 'T00:00:00');
   return somarDiasISO(iso, -((d.getDay() + 6) % 7));   // segunda-feira
 }
+function renderGraduacao(s, registos){
+  const box = document.getElementById('clientGrau');
+  const linhas = [];
+  if(s.grau) linhas.push(`<div style="font-size:20px; font-weight:700;">${escapeHtml(s.grau)}</div>`);
+  if(s.grauData) linhas.push(`<div>Última graduação: ${dataComAno(s.grauData)} · ${new Set(registos.filter(r => r.tipo === 'checkin' && r.data >= s.grauData).map(r => r.data)).size} check-ins desde então</div>`);
+  [['Seguro', s.seguroAte], ['Exame médico', s.exameAte]].forEach(([nome, ate]) => {
+    if(ate) linhas.push(`<div style="color:${ate < hojeISO() ? 'var(--red, #ff6b6b)' : 'inherit'};">${nome} ${ate < hojeISO() ? 'expirou a' : 'válido até'} ${dataComAno(ate)}</div>`);
+  });
+  box.style.display = linhas.length ? '' : 'none';
+  box.innerHTML = linhas.join('');
+}
 function renderMetaSocio(registos){
   const box = document.getElementById('clientMeta');
   if(!box) return;
@@ -3098,6 +3153,7 @@ function renderPortalCliente(){
   }
 
   renderMetaSocio(registos);
+  renderGraduacao(socio, registos);
   renderRecordes(prs);
   iniciarSeparadorSocio();
   document.getElementById('clientChalkGrid').innerHTML = `
@@ -3778,7 +3834,79 @@ function copiarDashLink(btn){
 /* ============================================
    RENDER: SÓCIOS
    ============================================ */
+// Dias com presença em aula ou check-in desde a data indicada
+function treinosDesde(id, desde){
+  const dias = new Set((DATA.registosProgresso || []).filter(r => r.socioId === id && r.tipo === 'checkin' && r.data >= desde).map(r => r.data));
+  (DATA.presencas || []).forEach(p => { if(p.data >= desde && (p.presentes || []).includes(id)) dias.add(p.data); });
+  return dias.size;
+}
+const dataComAno = iso => new Date(iso + 'T00:00:00').toLocaleDateString('pt-PT');
+// Quem nasceu a 29 de fevereiro festeja a 28 nos anos comuns
+function fazAnosHoje(nascimento){
+  if(!nascimento) return false;
+  const hoje = hojeISO(), ano = Number(hoje.slice(0,4));
+  let dia = nascimento.slice(5);
+  if(dia === '02-29' && !(ano % 4 === 0 && (ano % 100 !== 0 || ano % 400 === 0))) dia = '02-28';
+  return dia === hoje.slice(5) && nascimento < hoje;
+}
+// Seguro e exame médico expirados ou a expirar nos próximos 30 dias
+function documentosEmFalta(s){
+  const hoje = hojeISO();
+  const limite = new Date(Date.parse(hoje) + 30 * 864e5).toISOString().slice(0,10);
+  return [['Seguro', s.seguroAte], ['Exame médico', s.exameAte]]
+    .filter(([, ate]) => ate && ate <= limite)
+    .map(([nome, ate]) => ({ nome, ate, expirado: ate < hoje, texto: `${nome} ${ate < hoje ? 'expirado' : 'a expirar'}` }));
+}
+function renderInteressados(){
+  const lista = [...(DATA.interessados || [])].sort((a,b) => (a.data || '9').localeCompare(b.data || '9'));
+  document.getElementById('expLista').innerHTML = lista.map(x => `
+    <div class="member-row" style="flex-wrap:wrap;">
+      <div class="member-info" style="flex:1 1 100%;">
+        <div class="member-name">${escapeHtml(x.nome)}</div>
+        <div class="member-meta">${escapeHtml([x.data ? dataComAno(x.data) : 'Sem data', x.contacto, x.nota].filter(Boolean).join(' · '))}</div>
+      </div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
+        ${x.contacto ? `<button class="btn-icon-small" onclick="contactarInteressado('${escapeHtml(x.id)}')">WhatsApp</button>` : ''}
+        <button class="btn-icon-small" onclick="tornarSocio('${escapeHtml(x.id)}')">Tornar sócio</button>
+        <button class="btn-danger" onclick="removerInteressado('${escapeHtml(x.id)}')">Remover</button>
+      </div>
+    </div>`).join('') || '<div class="empty-state">Ainda não há aulas experimentais marcadas.</div>';
+}
+function adicionarInteressado(){
+  const campo = i => document.getElementById(i);
+  const nome = campo('expNome').value.trim();
+  if(!nome){ showToast('Indica o nome'); return; }
+  if(!DATA.interessados) DATA.interessados = [];
+  DATA.interessados.push({ id: uid(), nome, contacto: campo('expContacto').value.trim(), data: campo('expData').value, nota: campo('expNota').value.trim() });
+  ['expNome','expContacto','expData','expNota'].forEach(i => campo(i).value = '');
+  saveData();
+  renderInteressados();
+  showToast('Aula experimental marcada');
+}
+function contactarInteressado(id){
+  const x = (DATA.interessados || []).find(i => i.id === id);
+  if(!x) return;
+  const quando = !x.data ? '' : x.data >= hojeISO() ? ` Esperamos por ti a ${dataComAno(x.data)}.` : ' Gostaste da aula experimental?';
+  abrirWhatsApp(x.contacto, `Olá ${primeiroNome(x.nome)}!${quando}`);
+}
+// Abre a ficha de sócio já preenchida; o interessado só sai da lista quando o sócio for guardado
+let _interessadoId = null;
+function tornarSocio(id){
+  const x = (DATA.interessados || []).find(i => i.id === id);
+  if(!x) return;
+  openSocioModal();
+  _interessadoId = id;
+  document.getElementById('socioNome').value = x.nome;
+  document.getElementById('socioContacto').value = x.contacto || '';
+}
+function removerInteressado(id){
+  if(!confirm('Remover este contacto das aulas experimentais?')) return;
+  DATA.interessados = DATA.interessados.filter(i => i.id !== id);
+  saveData();
+  renderInteressados();
+}
 function renderSocios(){
+  renderInteressados();
   const search = (document.getElementById('socioSearch').value || '').toLowerCase();
   const filtro = document.getElementById('socioFilterStatus').value;
   let lista = DATA.socios.filter(s => s.nome.toLowerCase().includes(search));
@@ -3793,7 +3921,7 @@ function renderSocios(){
       <td>
         <div style="display:flex; align-items:center; gap:10px;">
           <div class="avatar" style="width:30px;height:30px;font-size:11px;">${iniciais(s.nome)}</div>
-          <span style="font-weight:600;">${escapeHtml(s.nome)}</span>
+          <span style="font-weight:600;">${escapeHtml(s.nome)}<small style="display:block; font-weight:400; color:var(--muted);">${escapeHtml([s.grau, ...documentosEmFalta(s).map(d => d.texto)].filter(Boolean).join(' · '))}</small></span>
         </div>
       </td>
       <td data-label="Plano">${escapeHtml(s.plano)}</td>
@@ -4428,6 +4556,32 @@ function gerarAlertas(){
     }
   });
 
+  const amanha = new Date(Date.parse(hojeISO()) + 864e5).toISOString().slice(0,10);
+  (DATA.interessados || []).filter(x => x.data === hojeISO() || x.data === amanha).forEach(x => alertas.push({
+    tipo: 'experimental',
+    prioridade: 2.4,
+    interessadoId: x.id,
+    titulo: `${x.nome} — aula experimental ${x.data === hojeISO() ? 'hoje' : 'amanhã'}`,
+    detalhe: x.nota || 'Aula experimental marcada',
+    mensagem: `Olá ${primeiroNome(x.nome)}! Esperamos por ti ${x.data === hojeISO() ? 'hoje' : 'amanhã'} na aula experimental 🙂`
+  }));
+  DATA.socios.filter(s => fazAnosHoje(s.nascimento)).forEach(s => alertas.push({
+    tipo: 'aniversario',
+    prioridade: 2.3,
+    socioId: s.id,
+    titulo: `${s.nome} faz anos hoje 🎂`,
+    detalhe: `${Number(hojeISO().slice(0,4)) - Number(s.nascimento.slice(0,4))} anos`,
+    mensagem: `Parabéns ${primeiroNome(s.nome)}! 🎉 Toda a equipa te deseja um feliz aniversário.`
+  }));
+  DATA.socios.forEach(s => documentosEmFalta(s).forEach(d => alertas.push({
+    tipo: 'documentos',
+    prioridade: d.expirado ? 2.6 : 1.5,
+    socioId: s.id,
+    titulo: `${s.nome} — ${d.texto.toLowerCase()}`,
+    detalhe: `Válido até ${dataComAno(d.ate)}`,
+    mensagem: `Olá ${primeiroNome(s.nome)}! O teu ${d.nome.toLowerCase()} ${d.expirado ? 'expirou' : 'expira'} a ${dataComAno(d.ate)}. Podes tratar da renovação e trazer-nos o comprovativo? Obrigado!`
+  })));
+
   return alertas.sort((a,b)=>b.prioridade-a.prioridade);
 }
 
@@ -4448,12 +4602,12 @@ function renderAlertas(){
     </div>
     ${alertas.map((a,i)=>`
     <div class="member-row" style="align-items:flex-start;">
-      <div class="avatar">${iniciais((DATA.socios.find(s=>s.id===a.socioId)||{}).nome||'?')}</div>
+      <div class="avatar">${iniciais((DATA.socios.find(s=>s.id===a.socioId)||(DATA.interessados||[]).find(x=>x.id===a.interessadoId)||{}).nome||'?')}</div>
       <div class="member-info">
         <div class="member-name">${escapeHtml(a.titulo)}</div>
         <div class="member-meta">${escapeHtml(a.detalhe)}</div>
       </div>
-      <span class="tag ${corTag[a.tipo]||'warn'}" style="margin-right:8px; white-space:nowrap;">${a.tipo==='pagamento-vencido'?'Pagamento':a.tipo==='inativo'?'Inativo':a.tipo==='faltas'?'Faltas':'Risco'}</span>
+      <span class="tag ${corTag[a.tipo]||'warn'}" style="margin-right:8px; white-space:nowrap;">${a.tipo==='pagamento-vencido'?'Pagamento':a.tipo==='inativo'?'Inativo':a.tipo==='faltas'?'Faltas':a.tipo==='documentos'?'Documentos':a.tipo==='experimental'?'Experimental':a.tipo==='aniversario'?'Aniversário':'Risco'}</span>
       ${a.pagamentoId ? `<button class="btn-secondary" style="white-space:nowrap; margin-right:8px;" onclick="marcarPago('${a.pagamentoId}')">Marcar pago</button>` : ''}
       <button class="btn-secondary" style="white-space:nowrap;" onclick="contactarAlerta(${i})">WhatsApp</button>
     </div>`).join('')}
@@ -4465,7 +4619,7 @@ function contactarAlerta(index){
   const alertas = window._alertasAtuais || [];
   const a = alertas[index];
   if(!a) return;
-  const s = DATA.socios.find(x=>x.id===a.socioId);
+  const s = a.interessadoId ? (DATA.interessados || []).find(x=>x.id===a.interessadoId) : DATA.socios.find(x=>x.id===a.socioId);
   if(!s){ showToast('Sócio não encontrado'); return; }
   const contacto = s.contacto || s.telefone || '';
   if(contacto){
@@ -4477,6 +4631,7 @@ function contactarAlerta(index){
   }
 }
 function openSocioModal(id){
+  _interessadoId = null;
   document.getElementById('modalSocioTitle').textContent = id ? 'Editar Sócio' : 'Novo Sócio';
   document.getElementById('socioId').value = id || '';
   const aulasWrap = document.getElementById('socioAulasWrap');
@@ -4507,6 +4662,14 @@ function openSocioModal(id){
     document.getElementById('socioUltimaVisita').value = hojeISO();
     aulasWrap.style.display = 'none';
   }
+  const ficha = id ? DATA.socios.find(x=>x.id===id) : {};
+  document.getElementById('listaGraus').innerHTML = (DATA.config.graus || []).map(g => `<option value="${escapeHtml(g)}">`).join('');
+  document.getElementById('socioNascimento').value = ficha.nascimento || '';
+  document.getElementById('socioGrau').value = ficha.grau || '';
+  document.getElementById('socioGrauData').value = ficha.grauData || '';
+  document.getElementById('socioSeguro').value = ficha.seguroAte || '';
+  document.getElementById('socioExame').value = ficha.exameAte || '';
+  document.getElementById('socioTreinos').textContent = ficha.grauData ? `Treinos desde a última graduação: ${treinosDesde(ficha.id, ficha.grauData)}` : '';
   openModal('modalSocio');
 }
 function saveSocio(){
@@ -4522,7 +4685,12 @@ function saveSocio(){
     cobrar: document.getElementById('socioCobrar').checked,
     diaVenc: Math.min(28, Math.max(1, Number(document.getElementById('socioDiaVenc').value) || 1)),
     valorCobranca: Number(document.getElementById('socioValorCobranca').value) || null,
-    ultimaVisita: document.getElementById('socioUltimaVisita').value || hojeISO()
+    ultimaVisita: document.getElementById('socioUltimaVisita').value || hojeISO(),
+    nascimento: document.getElementById('socioNascimento').value,
+    grau: document.getElementById('socioGrau').value.trim(),
+    grauData: document.getElementById('socioGrauData').value,
+    seguroAte: document.getElementById('socioSeguro').value,
+    exameAte: document.getElementById('socioExame').value
   };
   if(id){
     const s = DATA.socios.find(x=>x.id===id);
@@ -4535,6 +4703,7 @@ function saveSocio(){
     novoSocio.estado = calcularEstadoSocio(novoSocio);
     DATA.socios.push(novoSocio);
     idNovoSocio = novoId;
+    if(_interessadoId) DATA.interessados = DATA.interessados.filter(i => i.id !== _interessadoId);
   }
   processarMensalidades();
   saveData();
@@ -5488,7 +5657,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ---- Cópias de segurança e histórico de alterações ----
-const NOMES_AREAS = { socios:'Sócios', pagamentos:'Pagamentos', aulas:'Aulas', instrutores:'Equipa', planosTreino:'Planos de treino', presencas:'Presenças', mensagens:'Mensagens', config:'Definições', saidas:'Saídas' };
+const NOMES_AREAS = { socios:'Sócios', pagamentos:'Pagamentos', aulas:'Aulas', instrutores:'Equipa', planosTreino:'Planos de treino', presencas:'Presenças', mensagens:'Mensagens', config:'Definições', saidas:'Saídas', interessados:'Aulas experimentais' };
 const MOTIVOS_BACKUP = { diario:'Automática', manual:'Manual', antes_restaurar:'Antes de restaurar' };
 function pl(n, um, varios){ return n + ' ' + (n === 1 ? um : varios); }
 function dataHoraCurta(iso){
@@ -5589,6 +5758,7 @@ function renderGinasioConfig(){
   document.getElementById('cfgPagIban').value = pg.iban || '';
   document.getElementById('cfgPagTitular').value = pg.titular || '';
   document.getElementById('cfgPagNota').value = pg.nota || '';
+  document.getElementById('cfgGraus').value = (DATA.config.graus || []).join('\n');
   renderTemaSwatches();
   carregarEupago();
 }
@@ -5661,6 +5831,7 @@ function saveGinasioConfig(){
     contacto: document.getElementById('cfgContacto').value.trim(),
     preco: Number(document.getElementById('cfgPreco').value)||0,
     mensalidadesAuto: ligar,
+    graus: document.getElementById('cfgGraus').value.split('\n').map(x => x.trim()).filter(Boolean),
     pagamento: {
       mbway: document.getElementById('cfgPagMbway').value.trim(),
       iban: document.getElementById('cfgPagIban').value.trim(),
@@ -5693,6 +5864,80 @@ function exportarCSV(nome, linhas){
   const csv = '\uFEFF' + linhas.map(l => l.map(celula).join(';')).join('\r\n');
   descarregarFicheiro(new Blob([csv], { type:'text/csv;charset=utf-8' }), nome + '-' + hojeISO() + '.csv');
   showToast('Ficheiro exportado');
+}
+// Lê CSV separado por ";" ou ",", com ou sem aspas
+function lerCSV(texto){
+  texto = texto.replace(/^\uFEFF/, '');
+  const primeira = texto.split('\n')[0];
+  const sep = primeira.split(';').length >= primeira.split(',').length ? ';' : ',';
+  const linhas = []; let linha = [], celula = '', aspas = false;
+  for(let i = 0; i < texto.length; i++){
+    const c = texto[i];
+    if(aspas){
+      if(c === '"' && texto[i+1] === '"'){ celula += '"'; i++; }
+      else if(c === '"') aspas = false;
+      else celula += c;
+    }else if(c === '"' && !celula) aspas = true;
+    else if(c === sep){ linha.push(celula); celula = ''; }
+    else if(c === '\n'){ linha.push(celula); linhas.push(linha); linha = []; celula = ''; }
+    else if(c !== '\r') celula += c;
+  }
+  linha.push(celula); linhas.push(linha);
+  return linhas.map(l => l.map(x => x.trim())).filter(l => l.some(Boolean));
+}
+const semAcentos = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+// Aceita 2026-03-05 ou 05/03/2026
+function dataCSV(t){
+  let m = String(t || '').match(/^(\d{4})-(\d\d)-(\d\d)$/);
+  if(!m){ const p = String(t || '').match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/); if(p) m = [0, p[3], p[2].padStart(2,'0'), p[1].padStart(2,'0')]; }
+  if(!m) return '';
+  const iso = `${m[1]}-${m[2]}-${m[3]}`;
+  const d = new Date(iso + 'T00:00:00Z');
+  return !isNaN(d) && d.toISOString().slice(0,10) === iso ? iso : '';
+}
+async function importarSocios(event){
+  const file = event.target.files[0];
+  event.target.value = '';
+  if(!file) return;
+  const bytes = await file.arrayBuffer();
+  let texto = new TextDecoder('utf-8').decode(bytes);
+  if(texto.includes('\uFFFD')) texto = new TextDecoder('windows-1252').decode(bytes);   // Excel antigo
+  const [cab, ...linhas] = lerCSV(texto);
+  const col = (...nomes) => (cab || []).findIndex(c => nomes.includes(semAcentos(c)));
+  const iNome = col('nome', 'nome completo');
+  if(iNome < 0){ showToast('A primeira linha tem de ter uma coluna "Nome"', true); return; }
+  const colunas = {
+    contacto: col('contacto', 'telemovel', 'telefone', 'whatsapp'), email: col('email', 'e-mail'), plano: col('plano'),
+    grau: col('grau', 'cinto'), grauData: col('ultima graduacao'), seguroAte: col('seguro ate', 'seguro'),
+    exameAte: col('exame ate', 'exame medico'), nascimento: col('data de nascimento', 'nascimento'), inscritoEm: col('inscrito em')
+  };
+  const planos = ['Plano Mensal', 'Plano Trimestral', 'Plano Anual', 'Aula Avulso'];
+  const existentes = new Set(DATA.socios.map(s => semAcentos(s.nome)));
+  const novos = []; let repetidos = 0;
+  linhas.forEach(l => {
+    const v = k => colunas[k] < 0 ? '' : (l[colunas[k]] || '');
+    const nome = (l[iNome] || '').slice(0, 80);
+    if(!nome) return;
+    if(existentes.has(semAcentos(nome))){ repetidos++; return; }
+    existentes.add(semAcentos(nome));
+    const plano = planos.find(p => v('plano') && semAcentos(p).includes(semAcentos(v('plano')))) || 'Plano Mensal';
+    novos.push({ nome, contacto: v('contacto'), email: v('email'), plano, grau: v('grau').slice(0, 40),
+      grauData: dataCSV(v('grauData')), seguroAte: dataCSV(v('seguroAte')), exameAte: dataCSV(v('exameAte')), nascimento: dataCSV(v('nascimento')), inscritoEm: dataCSV(v('inscritoEm')) || hojeISO() });
+  });
+  if(!novos.length){ showToast(repetidos ? 'Todos esses sócios já existem' : 'Não encontrei sócios no ficheiro', true); return; }
+  if(!confirm(`Importar ${novos.length} sócio(s)?${repetidos ? `\n${repetidos} com nome repetido ficam de fora.` : ''}`)) return;
+  const cobrar = !DATA.config.mensalidadesAuto || confirm('Criar mensalidades automáticas para estes sócios?\n\nOK: sim.\nCancelar: não (podes ligar depois na ficha de cada um).');
+  novos.forEach(n => {
+    const id = uid();
+    const socio = Object.assign({ id, slug: gerarSlugUnico(n.nome, DATA.socios, id), estado: 'ativo', cobrar, diaVenc: Math.min(28, new Date().getDate()),
+      valorCobranca: null, cobrarDesde: hojeISO().slice(0,7), ultimaVisita: hojeISO() }, n);
+    socio.estado = calcularEstadoSocio(socio);
+    DATA.socios.push(socio);
+  });
+  processarMensalidades();
+  saveData();
+  renderAll();
+  showToast(`${novos.length} sócio(s) importado(s)`);
 }
 // Comprovativo em texto: WhatsApp se houver número, senão email
 function enviarComprovativo(id){
@@ -5814,8 +6059,8 @@ async function descarregarComprovativoPdf(id){
 }
 /* PDF-COMPROVATIVO-FIM */
 function exportarSocios(){
-  exportarCSV('socios', [['Nome','Contacto','Email','Plano','Estado','Inscrito em','Última visita'],
-    ...DATA.socios.map(s => [s.nome, s.contacto, s.email, s.plano, s.estado, s.inscritoEm, s.ultimaVisita])]);
+  exportarCSV('socios', [['Nome','Contacto','Email','Plano','Estado','Inscrito em','Última visita','Grau','Última graduação','Seguro até','Exame até','Data de nascimento'],
+    ...DATA.socios.map(s => [s.nome, s.contacto, s.email, s.plano, s.estado, s.inscritoEm, s.ultimaVisita, s.grau, s.grauData, s.seguroAte, s.exameAte, s.nascimento])]);
 }
 // Exporta o que está no ecrã (mês e filtro escolhidos)
 let PAGAMENTOS_VISTA = [];
