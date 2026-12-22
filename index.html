@@ -651,6 +651,9 @@
   .chat-bolha{max-width:82%; padding:8px 12px; border-radius:14px 14px 14px 4px; background:var(--panel-2); font-size:14px; line-height:1.4; word-break:break-word; white-space:pre-wrap;}
   .chat-bolha.minha{background:var(--lime); color:var(--on-lime); border-radius:14px 14px 4px 14px;}
   .chat-hora{font-size:10px; opacity:.6; margin-top:3px; text-align:right;}
+  .legal-texto{font-size:13.5px; line-height:1.6; color:var(--muted); max-height:62vh; overflow-y:auto; padding-right:4px;}
+  .legal-texto h4{color:var(--white); font-size:14px; margin:16px 0 4px;}
+  .legal-texto p{margin-bottom:8px;}
 </style>
 </head>
 <body>
@@ -707,6 +710,9 @@
       <div class="login-forgot" id="forgotLink" onclick="handleForgotPassword()" style="cursor:pointer;">Esqueceste-te da palavra-passe?</div>
       <div class="login-error" id="loginError" style="display:none;"></div>
 
+      <div id="termosAceitar" style="display:none; margin:12px 0;">
+        <label style="display:flex; gap:8px; align-items:flex-start; font-size:12px; color:var(--muted);"><input type="checkbox" id="termosCheck" style="margin-top:2px;"><span>Li e aceito os <a href="#" onclick="abrirLegal('termos'); return false;" style="color:var(--lime);">Termos de utilização</a> e a <a href="#" onclick="abrirLegal('privacidade-conta'); return false;" style="color:var(--lime);">Política de Privacidade</a>.</span></label>
+      </div>
       <button class="btn-block" id="authSubmit" onclick="handleLoginSubmit()">Entrar</button>
       </div>
 
@@ -724,6 +730,7 @@
     </div>
 
     <div class="login-footer">
+      <div style="margin-bottom:8px; font-size:12px; color:var(--muted);">Ao continuar aceitas os <a href="#" onclick="abrirLegal('termos'); return false;">Termos</a> e a <a href="#" onclick="abrirLegal('privacidade-conta'); return false;">Política de Privacidade</a>.</div>
       És sócio? <a href="#" onclick="handleGoogleLogin(true); return false;">Entrar com Google</a> · Sem link? <a href="#" onclick="showView('client', document.querySelector('.proto-switch button:nth-child(3)')); return false;">Pede ao teu ginásio</a>
     </div>
   </div>
@@ -1112,6 +1119,8 @@
       <div class="section-title">Dados</div>
       <div class="card" style="max-width:480px; display:flex; gap:10px; flex-wrap:wrap;">
         <button class="btn-ghost" onclick="exportBackup()">Exportar backup (JSON)</button>
+        <button class="btn-ghost" onclick="abrirLegal('privacidade-socio')">Política de privacidade dos teus sócios</button>
+        <button class="btn-ghost" onclick="abrirLegal('termos')">Termos de utilização</button>
         <button class="btn-ghost" onclick="document.getElementById('importFile').click()">Importar backup</button>
         <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importBackup(event)">
         <button class="btn-danger" style="padding:10px 16px; font-size:13px;" onclick="resetAllData()">Apagar todos os dados</button>
@@ -1178,6 +1187,7 @@
     </div>
     <div class="modal-actions">
       <button class="btn-block" onclick="saveSocio()">Guardar</button>
+      <button class="btn-ghost" id="btnExportarSocio" style="display:none; width:100%; margin-top:8px;" onclick="exportarDadosSocio()">Exportar os dados deste sócio</button>
     </div>
   </div>
 </div>
@@ -1429,8 +1439,9 @@
 <div class="modal-overlay" id="modalRgpd">
   <div class="modal-box">
     <div class="modal-head"><div class="modal-title">Os teus dados</div></div>
-    <p><strong id="rgpdGinasio"></strong> guarda o teu nome e contactos, e o que registares aqui: peso, notas, treinos, fotos e reservas. Serve para gerir a tua inscrição e acompanhar a tua evolução.</p>
-    <p>Podes pedir para ver, corrigir ou apagar os teus dados, ou retirar este consentimento, falando com o ginásio.</p>
+    <p><strong id="rgpdGinasio"></strong> guarda o teu nome e contactos e o que registares aqui (treinos, peso, notas e reservas) para gerir a tua inscrição e acompanhar a tua evolução. Estes registos só são guardados com o teu consentimento.</p>
+    <p>As fotos são opcionais e pedem uma autorização própria. Podes apagar qualquer registo ou foto no teu histórico e descarregar os teus dados quando quiseres.</p>
+    <p><a href="#" onclick="abrirLegal('privacidade-socio'); return false;" style="color:var(--lime); font-weight:600;">Ler a Política de Privacidade</a></p>
     <button class="btn-block" onclick="aceitarConsentimento()">Aceito</button>
     <button class="btn-secondary" style="display:block; margin:10px auto 0;" onclick="sairSocio()">Não aceito</button>
   </div>
@@ -1516,6 +1527,7 @@
       <div class="card" style="background:var(--panel);">
         <div id="checkinFotoPreview" style="display:none; margin-bottom:14px;">
           <img id="checkinFotoImg" style="width:100%; border-radius:12px; max-height:280px; object-fit:cover;">
+          <label style="display:flex; gap:8px; align-items:flex-start; margin:10px 0 0; font-size:12px; color:var(--muted);"><input type="checkbox" id="checkinFotoConsent" style="margin-top:2px;"><span>Autorizo o ginásio a guardar esta foto e a equipa a vê-la. Posso apagá-la quando quiser.</span></label>
           <button class="btn-ghost" style="width:100%; margin-top:8px;" onclick="removerFotoCheckin()">Remover foto</button>
         </div>
         <button class="btn-block" id="btnCheckinHoje" onclick="registarCheckinHoje()" style="margin-bottom:10px;">💪 Feito por hoje</button>
@@ -1575,6 +1587,13 @@
       <div class="card" style="background:var(--panel);">
         <div id="clientHistorico"></div>
         <div class="empty-state" id="clientHistoricoEmpty" style="display:none;">Ainda não há registos. Regista o teu primeiro peso acima.</div>
+      </div>
+
+      <div class="section-title">Os meus dados</div>
+      <div class="card" style="background:var(--panel);">
+        <p style="font-size:13px; color:var(--muted); margin-bottom:12px;">Os registos e fotos são teus: podes apagá-los no histórico e descarregar uma cópia dos teus dados.</p>
+        <button class="btn-ghost" style="width:100%; margin-bottom:8px;" onclick="descarregarMeusDados()">Descarregar os meus dados</button>
+        <button class="btn-ghost" style="width:100%;" onclick="abrirLegal('privacidade-socio')">Política de Privacidade</button>
       </div>
       </div>
 
@@ -1659,6 +1678,13 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modalLegal">
+  <div class="modal-box">
+    <div class="modal-head"><div class="modal-title" id="legalTitulo"></div><button class="modal-close" onclick="closeModal('modalLegal')">✕</button></div>
+    <div id="legalCorpo" class="legal-texto"></div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 /* ============================================
@@ -1669,7 +1695,7 @@
    a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
    NUNCA coloques aqui a chave "service_role".
 */
-const APP_VERSION = '2.4.0'; // sobe a cada atualização entregue
+const APP_VERSION = '2.5.0'; // sobe a cada atualização entregue
 const SUPABASE_URL = 'https://domcnmaljzgunxzndwys.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_j-FGWfpfEiSoN4iMVwrR-w_BGOiNYbL';
 const SB_CONFIGURADO = SUPABASE_URL.indexOf('https://') === 0 && SUPABASE_ANON_KEY.length > 40;
@@ -1732,6 +1758,7 @@ async function handleLoginSubmit(){
   if(!sb){ avisoNaoConfigurado(); return; }
   if(!email || !email.includes('@')){ mostrarMensagemLogin('Indica um email válido.'); return; }
   if(!pass || pass.length < 6){ mostrarMensagemLogin('A palavra-passe tem de ter pelo menos 6 caracteres.'); return; }
+  if(AUTH_MODE === 'criar' && !document.getElementById('termosCheck').checked){ mostrarMensagemLogin('Para criares conta tens de aceitar os Termos e a Política de Privacidade.'); return; }
 
   const btn = document.getElementById('authSubmit');
   btn.disabled = true; btn.textContent = 'A aguardar…';
@@ -1739,7 +1766,7 @@ async function handleLoginSubmit(){
     if(AUTH_MODE === 'criar'){
       const { data, error } = await sb.auth.signUp({
         email, password: pass,
-        options: { emailRedirectTo: window.location.origin + window.location.pathname }
+        options: { emailRedirectTo: window.location.origin + window.location.pathname, data: { aceitou_termos_em: new Date().toISOString(), versao_termos: LEGAL_DATA } }
       });
       if(error) throw error;
       if(data.session){ await iniciarSessao(data.user); }
@@ -2599,6 +2626,7 @@ function showView(id, btn){
 }
 function toggleAuth(mode, btn){
   AUTH_MODE = mode;
+  const ta = document.getElementById('termosAceitar'); if(ta) ta.style.display = mode === 'criar' ? 'block' : 'none';
   document.querySelectorAll('.login-toggle button').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   const submit = document.getElementById('authSubmit');
@@ -3010,6 +3038,7 @@ function renderPortalCliente(){
           ${fotoSegura(r.foto) ? `<img src="${r.foto}" style="width:100%; max-width:200px; border-radius:8px; margin:6px 0; display:block;">` : (r.temFoto ? `<button type="button" onclick="carregarFotoRegisto('${escapeHtml(r.id)}', this)" style="background:none; border:1px solid var(--line); color:var(--lime); font-size:12px; font-weight:600; padding:6px 12px; border-radius:8px; margin:6px 0; cursor:pointer;">📷 Ver foto</button>` : '')}
           <div class="log-detail">${r.nota ? escapeHtml(r.nota) : 'Sem nota'}</div>
           ${badge}
+          <button type="button" class="btn-ghost" style="margin-top:8px; padding:6px 10px; font-size:12px;" onclick="apagarRegistoPortal('${escapeHtml(String(r.id))}')">Apagar</button>
         </div>
       </div>
     `;
@@ -3056,6 +3085,7 @@ function selecionarFotoCheckin(event){
 }
 function removerFotoCheckin(){
   checkinFotoBase64 = null;
+  const cf = document.getElementById('checkinFotoConsent'); if(cf) cf.checked = false;
   document.getElementById('checkinFotoPreview').style.display = 'none';
   document.getElementById('checkinFotoImg').src = '';
 }
@@ -3273,14 +3303,17 @@ async function enviarRegistoPortal(reg){
     pedirConsentimento();
     return { error: { message: 'consentimento_obrigatorio' } };
   }
+  const regOriginal = reg;
   reg = Object.assign({}, reg, { consentimento_registos: true });
-  if(reg.foto) reg.consentimento_foto = true;
+  if(reg.foto) reg.consentimento_foto = !!(document.getElementById('checkinFotoConsent') || {}).checked;
   let r;
   for(let i = 0; i < 3; i++){
     if(i) await new Promise(ok => setTimeout(ok, i * 1200));
     r = await sb.rpc('portal_add_registo', { p_gym: gymId, p_slug: slug, p_registo: reg });
     if(!r.error || r.error.code) break;   // com código = o servidor respondeu; não adianta repetir
   }
+  // guarda o id verdadeiro do servidor, para o sócio poder apagar este registo
+  if(r && !r.error && typeof r.data === 'string' && r.data) regOriginal.id = r.data;
   return r;
 }
 // Mostra o erro completo (código, motivo, detalhe) dentro do cartão e deixa copiá-lo para enviar a quem dá suporte
@@ -3309,6 +3342,10 @@ async function registarCheckinHoje(){
   // Só envia os campos com valor (como o registo de peso, que funciona)
   const reg = { id: novoId(), socioId: socio.id, tipo: 'checkin', data: hoje, nota: '' };
   if(checkinFotoBase64) reg.foto = checkinFotoBase64;
+  if(checkinFotoBase64 && !(document.getElementById('checkinFotoConsent') || {}).checked){
+    showToast('Para guardar a foto, marca a autorização por baixo da foto.', true);
+    return;
+  }
   const btn = document.getElementById('btnCheckinHoje');
   _checkinEmCurso = true;
   if(btn) btn.disabled = true;
@@ -3866,8 +3903,142 @@ function textoLinkSocio(s){
   const primeiro = (s.nome || '').split(' ')[0];
   return `Olá ${primeiro}! Este é o teu link pessoal para acompanhares a tua evolução no ${DATA.config.nome || 'ginásio'}: ${linkEvolucaoSocio(s)}`;
 }
+/* ============================================
+   RGPD: textos legais, exportação e apagamento
+   ============================================
+   Modelos de texto: convém serem revistos por um advogado antes de teres
+   clientes reais. Preenche os dados da entidade que presta o serviço. */
+const LEGAL_EMPRESA = 'Ringue';
+const LEGAL_EMAIL = 'miguellobato.gt@gmail.com';
+const LEGAL_DATA = 'dezembro de 2026';
+
+function baixarFicheiroJson(obj, nome){
+  const u = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = u; a.download = nome; a.style.display = 'none';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { a.remove(); URL.revokeObjectURL(u); }, 4000);
+}
+
+function textoLegal(tipo){
+  const emp = escapeHtml(LEGAL_EMPRESA), mail = escapeHtml(LEGAL_EMAIL);
+  if(tipo === 'termos'){
+    return { titulo: 'Termos de utilização', html: `
+      <p>Última atualização: ${LEGAL_DATA}.</p>
+      <h4>1. O serviço</h4>
+      <p>O Ringue é uma ferramenta online de gestão de ginásios (sócios, aulas, pagamentos, planos de treino e comunicação), fornecida por ${emp}.</p>
+      <h4>2. A tua conta</h4>
+      <p>És responsável por manter a palavra-passe em segurança e por toda a atividade feita na tua conta. Deves ter capacidade legal para celebrar contratos.</p>
+      <h4>3. Dados dos teus sócios</h4>
+      <p>Ao registares dados dos teus sócios, o teu ginásio é o responsável pelo tratamento desses dados e o Ringue trata-os apenas por tua conta e segundo as tuas instruções (subcontratante), para prestar o serviço. Cabe-te a ti: informar os sócios sobre o tratamento (a app tem uma Política de Privacidade para os sócios); ter fundamento legal para cada dado que registas; garantir o consentimento dos sócios para registos de evolução e fotografias; e responder aos pedidos de acesso, retificação ou apagamento.</p>
+      <h4>4. Utilização aceitável</h4>
+      <p>Não podes usar o Ringue para fins ilegais, para enviar mensagens indesejadas ou para guardar fotografias ou dados de pessoas sem o seu consentimento.</p>
+      <h4>5. Disponibilidade e cópias de segurança</h4>
+      <p>Esforçamo-nos por manter o serviço disponível, mas não garantimos funcionamento ininterrupto. Recomendamos que exportes regularmente uma cópia de segurança em Configurações.</p>
+      <h4>6. Encerramento</h4>
+      <p>Podes apagar todos os dados do ginásio quando quiseres em Configurações. Para encerrares a conta, contacta ${mail}.</p>
+      <h4>7. Alterações e lei aplicável</h4>
+      <p>Podemos atualizar estes termos e avisaremos de alterações relevantes. Aplica-se a lei portuguesa.</p>
+      <h4>8. Contacto</h4>
+      <p>${emp} · ${mail}</p>` };
+  }
+  if(tipo === 'privacidade-conta'){
+    return { titulo: 'Política de Privacidade', html: `
+      <p>Última atualização: ${LEGAL_DATA}. Esta política explica como tratamos os dados da <b>conta do gerente</b>. Os dados dos sócios são tratados pelo ginásio (ver a política dos sócios).</p>
+      <h4>Quem é o responsável</h4>
+      <p>${emp} (${mail}) é o responsável pelo tratamento dos dados da tua conta.</p>
+      <h4>Que dados tratamos</h4>
+      <p>O teu email, as credenciais de acesso (a palavra-passe é guardada de forma cifrada pelo serviço de autenticação) e dados técnicos necessários ao funcionamento, como a versão da app e os erros que ocorrem.</p>
+      <h4>Para quê</h4>
+      <p>Para criar e manter a tua conta e prestar o serviço (execução do contrato) e para melhorar a app e corrigir erros (interesse legítimo).</p>
+      <h4>Subcontratantes</h4>
+      <p>Usamos a Supabase para alojar a base de dados e a autenticação. Não vendemos dados a terceiros.</p>
+      <h4>Quanto tempo</h4>
+      <p>Enquanto a conta existir. Depois de apagada, os dados podem permanecer em cópias de segurança por um período limitado.</p>
+      <h4>Os teus direitos</h4>
+      <p>Tens direito de acesso, retificação, apagamento, portabilidade, limitação e oposição. Contacta ${mail}. Podes também apresentar reclamação à Comissão Nacional de Proteção de Dados (cnpd.pt).</p>` };
+  }
+  const cfg = (CLIENT_CONTEXT ? CLIENT_CONTEXT.dadosGinasio.config : DATA.config) || {};
+  const gin = escapeHtml(cfg.nome || 'O teu ginásio');
+  const cont = cfg.contacto ? ' Contacto: ' + escapeHtml(cfg.contacto) + '.' : ' Para exercer os teus direitos, fala diretamente com o ginásio.';
+  return { titulo: 'Política de Privacidade', html: `
+    <p>Última atualização: ${LEGAL_DATA}.</p>
+    <h4>Quem é o responsável</h4>
+    <p><b>${gin}</b> é o responsável pelo tratamento dos teus dados.${cont} O Ringue ( ${emp} ) fornece a aplicação e trata os dados por conta do ginásio.</p>
+    <h4>Que dados tratamos</h4>
+    <p>O teu nome e contactos, o teu plano, pagamentos, presenças e reservas em aulas, o teu plano de treino e o que registares na app: treinos, peso e notas, e, se quiseres, fotografias.</p>
+    <h4>Para quê e com que base</h4>
+    <p><b>Gerir a tua inscrição</b> (aulas, reservas, pagamentos, plano de treino e avisos sobre a tua inscrição): execução do contrato com o ginásio.</p>
+    <p><b>Registos de evolução (treinos, peso, notas)</b>: o teu consentimento, porque o peso e outros dados do corpo podem ser considerados dados de saúde.</p>
+    <p><b>Fotografias</b>: uma autorização própria, pedida sempre que juntas uma foto. Não enviamos publicidade sem o teu consentimento.</p>
+    <h4>Quem pode ver</h4>
+    <p>A equipa do ginásio (gerente e instrutores). O Ringue e a Supabase (alojamento) tratam os dados por conta do ginásio. Não vendemos os teus dados.</p>
+    <h4>Apagar e retirar o consentimento</h4>
+    <p>No teu histórico podes apagar qualquer registo ou fotografia quando quiseres. Apagar retira o consentimento para esse registo. Também podes descarregar os teus dados na secção «Os meus dados».</p>
+    <h4>Quanto tempo</h4>
+    <p>Enquanto fores sócio e durante o prazo que a lei exigir (por exemplo, faturação). Depois, os dados são apagados.</p>
+    <h4>Os teus direitos</h4>
+    <p>Acesso, retificação, apagamento, portabilidade, limitação e oposição: pede ao ginásio. Podes apresentar reclamação à Comissão Nacional de Proteção de Dados (cnpd.pt).</p>
+    <h4>O teu link</h4>
+    <p>O teu link de evolução é pessoal. Não o partilhes: quem o tiver consegue ver e alterar os teus registos.</p>` };
+}
+function abrirLegal(tipo){
+  const t = textoLegal(tipo);
+  document.getElementById('legalTitulo').textContent = t.titulo;
+  const corpo = document.getElementById('legalCorpo');
+  corpo.innerHTML = t.html;
+  corpo.scrollTop = 0;
+  openModal('modalLegal');
+}
+
+// O sócio apaga um registo (e a foto) do seu próprio histórico
+async function apagarRegistoPortal(id){
+  if(!CLIENT_CONTEXT) return;
+  if(!confirm('Apagar este registo (e a foto, se houver)? Não pode ser desfeito.')) return;
+  const { gymId, slug, dadosGinasio } = CLIENT_CONTEXT;
+  const { error } = await sb.rpc('portal_delete_registo', { p_gym: gymId, p_slug: slug, p_id: String(id) });
+  if(error){ falhou('apagar o registo', error); return; }
+  dadosGinasio.registosProgresso = dadosGinasio.registosProgresso.filter(r => r.id !== id);
+  renderPortalCliente();
+  showToast('Registo apagado');
+}
+// O sócio descarrega os seus próprios dados (direito de acesso e portabilidade)
+function descarregarMeusDados(){
+  if(!CLIENT_CONTEXT) return;
+  const { dadosGinasio, socio } = CLIENT_CONTEXT;
+  baixarFicheiroJson({
+    exportadoEm: new Date().toISOString(),
+    ginasio: dadosGinasio.config.nome || '',
+    nome: socio.nome,
+    planoTreino: dadosGinasio.planosTreino || [],
+    registos: (dadosGinasio.registosProgresso || []).filter(r => r.socioId === socio.id)
+  }, 'os-meus-dados.json');
+}
+// O gerente exporta todos os dados de um sócio (pedido de acesso ou portabilidade)
+async function exportarDadosSocio(){
+  const id = document.getElementById('socioId').value;
+  const s = DATA.socios.find(x => x.id === id);
+  if(!s || !sb || !GYM_ID) return;
+  try{
+    const { data: regs, error } = await sb.from('registos').select('*').eq('gym_id', GYM_ID).eq('socio_id', id);
+    if(error) throw error;
+    const ficha = Object.assign({}, s); delete ficha.slug;   // o link pessoal não faz parte dos dados
+    baixarFicheiroJson({
+      exportadoEm: new Date().toISOString(),
+      socio: ficha,
+      pagamentos: (DATA.pagamentos || []).filter(p => p.socioId === id),
+      planoTreino: (DATA.planosTreino || []).filter(e => e.socioId === id),
+      aulasInscrito: (DATA.aulas || []).filter(c => (c.inscricoesSocios || []).includes(id)).map(c => ({ nome: c.nome, hora: c.hora, dias: c.dias })),
+      presencas: (DATA.presencas || []).filter(p => (p.inscritos || []).includes(id)).map(p => ({ aulaId: p.aulaId, data: p.data, presente: (p.presentes || []).includes(id) })),
+      mensagens: (DATA.mensagens || []).filter(m => m.destino === s.nome),
+      registos: regs || []
+    }, 'dados-' + (s.slug || 'socio') + '.json');
+    showToast('Ficheiro descarregado');
+  }catch(e){ falhou('exportar os dados do sócio', e); }
+}
+
 // RGPD: consentimento na primeira entrada (subir a versão volta a pedir)
-const RGPD_VERSAO = '1';
+const RGPD_VERSAO = '2';
 function chaveRgpd(){ return 'ringue_rgpd_' + RGPD_VERSAO + '_' + CLIENT_CONTEXT.gymId + '_' + CLIENT_CONTEXT.slug; }
 function pedirConsentimento(){
   if(localStorage.getItem(chaveRgpd())) return true;
@@ -4151,6 +4322,7 @@ function openSocioModal(id){
   document.getElementById('modalSocioTitle').textContent = id ? 'Editar Sócio' : 'Novo Sócio';
   document.getElementById('socioId').value = id || '';
   const aulasWrap = document.getElementById('socioAulasWrap');
+  const btnExp = document.getElementById('btnExportarSocio'); if(btnExp) btnExp.style.display = id ? 'block' : 'none';
   if(id){
     const s = DATA.socios.find(x=>x.id===id);
     document.getElementById('socioNome').value = s.nome;
