@@ -705,7 +705,7 @@
       </div>
       <div class="form-row" style="margin-bottom:0;">
         <label class="form-label">Palavra-passe</label>
-        <input class="form-input" type="password" id="loginPassword" placeholder="••••••••">
+        <input class="form-input" type="password" id="loginPassword" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter') handleLoginSubmit()">
       </div>
       <div class="login-forgot" id="forgotLink" onclick="handleForgotPassword()" style="cursor:pointer;">Esqueceste-te da palavra-passe?</div>
       <div class="login-error" id="loginError" style="display:none;"></div>
@@ -906,7 +906,7 @@
       <div class="page-head">
         <div>
           <div class="page-title">Planos de Treino</div>
-          <div class="page-date">Área do PT — monta o plano e arrasta para reordenar</div>
+          <div class="page-date">Área do PT — monta o plano e ordena os exercícios</div>
         </div>
       </div>
       <div class="card" style="margin-bottom:20px;">
@@ -922,7 +922,7 @@
         <div class="card">
           <div class="card-head">
             <div class="card-title">Exercícios do plano</div>
-            <div class="card-link" style="cursor:default; color:var(--muted); font-size:11px;">Arrasta ⠿ para reordenar</div>
+            <div class="card-link" style="cursor:default; color:var(--muted); font-size:11px;">Usa ↑ ↓ ou arrasta ⠿</div>
           </div>
           <div id="planoExerciciosLista"></div>
           <div class="empty-state" id="planoExerciciosEmpty" style="display:none;">Ainda não há exercícios neste plano.</div>
@@ -1092,6 +1092,25 @@
         </div>
         <button class="btn-block" onclick="saveGinasioConfig()">Guardar definições</button>
         <div class="app-versao" style="text-align:center; font-size:11px; color:var(--muted); margin-top:14px;"></div>
+      </div>
+
+      <div id="secEupago" style="display:none;">
+        <div class="section-title">Pagamentos online (Eupago)</div>
+        <div class="card" style="max-width:480px;">
+          <div style="font-size:12px; color:var(--muted); line-height:1.5; margin-bottom:12px;">Os sócios pagam a mensalidade no portal por MB WAY ou Multibanco, e ela fica marcada como paga automaticamente. Precisas de uma conta Eupago.</div>
+          <div id="eupEstado" style="font-size:13px; margin-bottom:10px;"></div>
+          <input class="form-input" id="eupChave" type="password" autocomplete="off" placeholder="Chave API da Eupago" style="margin-bottom:8px;">
+          <label class="form-label" style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" id="eupSandbox" style="width:auto;" checked> Modo de teste (sandbox)</label>
+          <button class="btn-secondary" type="button" onclick="guardarEupago(this)">Guardar chave</button>
+          <div id="eupConfigurado" style="display:none; margin-top:14px;">
+            <div style="font-size:12px; color:var(--muted); margin-bottom:6px;">Na Eupago, coloca este endereço como URL de notificação (webhook):</div>
+            <div class="mono" id="eupUrl" style="font-size:11px; word-break:break-all; margin-bottom:8px;"></div>
+            <button class="btn-ghost" type="button" onclick="copiarTexto(document.getElementById('eupUrl').textContent)">Copiar endereço</button>
+            <button class="btn-ghost" type="button" onclick="testarEupago(this)">Testar ligação</button>
+            <button class="btn-ghost" type="button" onclick="removerEupago()">Remover chave</button>
+            <label style="display:flex; gap:8px; align-items:center; margin-top:12px;"><input type="checkbox" id="eupAtivoGym" onchange="ligarPagamentoOnline(this.checked)"> Mostrar "Pagar online" aos sócios</label>
+          </div>
+        </div>
       </div>
 
       <div class="section-title">Cópias de segurança</div>
@@ -1279,6 +1298,7 @@
       <label class="form-label">Estado</label>
       <select class="form-select" id="pagamentoEstado">
         <option value="pago">Pago</option>
+        <option value="pendente">Por pagar (vence na data escolhida)</option>
         <option value="atraso">Em atraso</option>
       </select>
     </div>
@@ -1695,7 +1715,10 @@
    a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
    NUNCA coloques aqui a chave "service_role".
 */
-const APP_VERSION = '2.5.0'; // sobe a cada atualização entregue
+const APP_VERSION = '2.7.0';
+// Nomes (slug) das Edge Functions da Eupago no Supabase
+const FN_EUPAGO = 'clever-task';
+const FN_EUPAGO_AVISO = 'rapid-task'; // sobe a cada atualização entregue
 const SUPABASE_URL = 'https://domcnmaljzgunxzndwys.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_j-FGWfpfEiSoN4iMVwrR-w_BGOiNYbL';
 const SB_CONFIGURADO = SUPABASE_URL.indexOf('https://') === 0 && SUPABASE_ANON_KEY.length > 40;
@@ -2329,7 +2352,9 @@ if('serviceWorker' in navigator && (location.protocol === 'https:' || location.h
 
 async function handleLogout(){
   if(!confirm('Terminar sessão?')) return;
-  try{ if(_pending) await flushSave(); }catch(e){}
+  await aguardarGravacao();
+  if((_pending || _saving) && !confirm('Há alterações que ainda não foram guardadas na nuvem. Se saíres agora, perdem-se. Sair mesmo assim?')) return;
+  clearTimeout(_saveTimer); _pending = false;
   // Terminar sessão NÃO desliga as notificações deste telemóvel (continuam registadas no servidor)
   try{ await sb.auth.signOut(); }catch(e){ console.error(e); }
   pararPollingChat();
@@ -2426,6 +2451,18 @@ function mapearRegisto(r){
   };
 }
 
+// O Supabase devolve no máximo 1000 linhas por pedido: lê por páginas até não haver mais.
+// "criarPedido" tem de devolver uma consulta nova, com ordem estável.
+async function lerTodasAsLinhas(criarPedido){
+  const linhas = [];
+  for(;;){
+    const { data, error } = await criarPedido().range(linhas.length, linhas.length + 999);
+    if(error) return { data: null, error };
+    if(!data || !data.length) return { data: linhas, error: null };
+    linhas.push(...data);
+  }
+}
+
 async function loadData(){
   DADOS_NOVOS = false;
   const { data: gym, error } = await sb.from('gyms').select('id, data, updated_at').eq('owner_id', USER_ID).maybeSingle();
@@ -2445,11 +2482,12 @@ async function loadData(){
     if(processarMensalidades()) saveData();
   }
 
-  const { data: regs, error: errRegs } = await sb
+  const { data: regs, error: errRegs } = await lerTodasAsLinhas(() => sb
     .from('registos')
     .select('id, socio_id, tipo, valor, exercicio, nota, data')
     .eq('gym_id', GYM_ID)
-    .order('data', { ascending: true });
+    .order('data', { ascending: true })
+    .order('id', { ascending: true }));
   if(errRegs) throw errRegs;
   DATA.registosProgresso = (regs || []).map(mapearRegisto);
 
@@ -2583,6 +2621,13 @@ window.addEventListener('online', () => {
 });
 document.addEventListener('visibilitychange', () => { if(document.hidden && _pending) flushSave(); });
 
+function dbApagarDadosSocio(slug){
+  if(!sb || !GYM_ID) return;
+  sb.rpc('apagar_dados_socio', { p_slug: slug }).then(({ error }) => {
+    if(error){ registarLogErro('apagar dados do sócio', error); showToast('As mensagens e reservas deste sócio não foram apagadas', true); return; }
+    carregarConversas(true);
+  });
+}
 function dbApagarRegistosSocio(socioId){
   if(!sb || !GYM_ID) return;
   sb.from('registos').delete().eq('gym_id', GYM_ID).eq('socio_id', socioId)
@@ -2750,6 +2795,40 @@ async function enviarChatSocio(){
 
 // Mensalidades do sócio: estado, como pagar e "Já paguei"
 let _pagPortal = null;
+let _pagAberto = null, _pagTelefone = '';   // sobrevivem ao redesenhar da lista
+function dadosPedido(id){
+  try{
+    const r = JSON.parse(localStorage.getItem('ringue_ref_' + id) || 'null');
+    if(r && (!r.ate || r.ate >= hojeISO())) return r;
+  }catch(e){}
+  return null;
+}
+function abrirPagamento(id){ _pagAberto = _pagAberto === id ? null : id; desenharPagamentos(); }
+async function pagarOnline(id, metodo, btn){
+  if(!CLIENT_CONTEXT) return;
+  btn.disabled = true;
+  const r = await chamarEupago({ acao: 'criar', gym: CLIENT_CONTEXT.gymId, slug: CLIENT_CONTEXT.slug, pagamentoId: id, metodo, telefone: _pagTelefone });
+  btn.disabled = false;
+  if(r.erro){ showToast(r.erro, true); return; }
+  try{ localStorage.setItem('ringue_ref_' + id, JSON.stringify(r)); }catch(e){}
+  _pagAberto = null;
+  desenharPagamentos();
+  showToast(metodo === 'mbway' ? 'Confirma o pagamento na app MB WAY' : 'Referência criada');
+}
+function blocoOnline(p){
+  const r = dadosPedido(p.id);
+  let h = '';
+  if(r && r.metodo === 'multibanco') h += `<div class="mono" style="font-size:13px; line-height:1.7; padding:0 0 10px;">Entidade: ${escapeHtml(r.entidade)}<br>Referência: ${escapeHtml(r.referencia)}<br>Valor: €${Number(r.valor).toLocaleString('pt-PT')}<br>Até: ${formatarData(r.ate)}</div>`;
+  else if(r) h += '<div style="font-size:12px; color:var(--muted); padding-bottom:10px;">Pedido MB WAY enviado. Depois de confirmares na app, o estado atualiza em instantes.</div>';
+  if(_pagAberto === p.id){
+    const id = escapeHtml(JSON.stringify(p.id));
+    h += `<div style="padding-bottom:12px;">
+      <input class="form-input" type="tel" inputmode="numeric" placeholder="Número MB WAY" value="${escapeHtml(_pagTelefone)}" oninput="_pagTelefone=this.value" style="margin-bottom:8px;">
+      <button class="btn-secondary" onclick="pagarOnline(${id},'mbway',this)">Pagar com MB WAY</button>
+      <button class="btn-secondary" onclick="pagarOnline(${id},'multibanco',this)">Referência Multibanco</button></div>`;
+  }
+  return h;
+}
 function copiarTexto(t){
   try{ navigator.clipboard.writeText(t).then(() => showToast('Copiado'), () => showToast('Não foi possível copiar')); }
   catch(e){ showToast('Não foi possível copiar'); }
@@ -2765,9 +2844,17 @@ async function carregarPagamentosPortal(){
     try{ const c = JSON.parse(localStorage.getItem(chavePag) || 'null'); if(c){ data = c; error = null; dadosGuardados = true; } }catch(e){}
   }
   if(error || !data){ console.error(error); box.innerHTML = '<div class="empty-state">Mensalidades indisponíveis.</div>'; return; }
-  _pagPortal = data;
+  _pagPortal = Object.assign({}, data, { offline: dadosGuardados });
+  desenharPagamentos();
+}
+function desenharPagamentos(){
+  const box = document.getElementById('clientPagamentos');
+  const data = _pagPortal;
+  if(!box || !data) return;
+  const dadosGuardados = data.offline;
+  const online = !!data.online && !dadosGuardados;
   const hoje = hojeISO();
-  const lista = (data.pagamentos || []).map(p => {
+  const lista = (data.pagamentos || []).filter(p => p.estado !== 'anulado').map(p => {
     const estado = p.estado === 'pago' ? 'pago' : ((p.data || '') < hoje || p.estado === 'atraso') ? 'atraso' : 'pendente';
     return Object.assign({}, p, { estado });
   });
@@ -2792,10 +2879,12 @@ async function carregarPagamentosPortal(){
       aviso = enviado ? '<span style="font-size:12px; color:var(--muted);">Aviso enviado</span>'
         : `<button class="btn-secondary" onclick="avisarPagamento(${escapeHtml(JSON.stringify(p.id))})">Já paguei</button>`;
     }
+    const podePagar = online && p.estado !== 'pago';
+    const botao = podePagar ? `<button class="btn-secondary" onclick="abrirPagamento(${escapeHtml(JSON.stringify(p.id))})">Pagar online</button>` : '';
     return `<div class="member-row"><div class="member-info">
         <div class="member-name">€${Number(p.valor || 0).toLocaleString('pt-PT')} ${tag}</div>
         <div class="member-meta">${p.estado === 'pago' ? 'Pago em ' : 'Vence '}${formatarData(p.data)}</div>
-      </div>${aviso}</div>`;
+      </div>${botao}${aviso}</div>${podePagar ? blocoOnline(p) : ''}`;
   }).join('');
   if(dadosGuardados) html = '<div style="font-size:12px; color:var(--muted); margin-bottom:10px;">Sem ligação — a mostrar os últimos dados guardados.</div>' + html;
   box.innerHTML = html || '<div class="empty-state">Ainda não há mensalidades.</div>';
@@ -3547,8 +3636,9 @@ function renderDashboard(){
   renderGraficos();
   renderAlertas();
   const ativos = DATA.socios.filter(s=>s.estado!=='inativo').length;
-  const emRisco = DATA.socios.filter(s=>s.estado==='risco').length;
-  const emAtraso = DATA.socios.filter(s=>s.estado==='atraso').length;
+  recalcularEstadosSocios();
+  const numRisco = DATA.socios.filter(emRisco).length;
+  const numAtraso = DATA.socios.filter(temAtraso).length;
   const receitaMes = DATA.pagamentos.filter(p=>p.estado==='pago' && p.data.startsWith(hojeISO().slice(0,7))).reduce((sum,p)=>sum+Number(p.valor||0),0);
   const valorAtraso = DATA.pagamentos.filter(p=>p.estado==='atraso').reduce((sum,p)=>sum+Number(p.valor||0),0);
 
@@ -3565,17 +3655,17 @@ function renderDashboard(){
     </div>
     <div class="stat-card">
       <div class="stat-label">Pagamentos em Atraso</div>
-      <div class="stat-value red">${emAtraso}</div>
+      <div class="stat-value red">${numAtraso}</div>
       <div class="stat-delta down">€${valorAtraso.toLocaleString('pt-PT')} em falta</div>
     </div>
     <div class="stat-card">
       <div class="stat-label">Risco de Cancelamento</div>
-      <div class="stat-value red">${emRisco}</div>
+      <div class="stat-value red">${numRisco}</div>
       <div class="stat-delta down">sem treino recente</div>
     </div>
   `;
 
-  const riscoList = DATA.socios.filter(s=>s.estado==='risco'||s.estado==='atraso').slice(0,4);
+  const riscoList = DATA.socios.filter(s=>emRisco(s)||temAtraso(s)).slice(0,4);
   document.getElementById('dashRiskList').innerHTML = riscoList.length ? riscoList.map(s=>`
     <div class="member-row">
       <div class="avatar">${iniciais(s.nome)}</div>
@@ -3583,7 +3673,7 @@ function renderDashboard(){
         <div class="member-name">${escapeHtml(s.nome)}</div>
         <div class="member-meta">${escapeHtml(s.plano)} · ${formatarData(s.ultimaVisita)}</div>
       </div>
-      <span class="tag warn">${s.estado==='atraso'?'Atraso':'Em risco'}</span>
+      <span class="tag warn">${temAtraso(s)?'Atraso':'Em risco'}</span>
     </div>
   `).join('') : '<div class="empty-state">Nenhum sócio em risco. 🎉</div>';
 
@@ -3629,7 +3719,7 @@ function renderSocios(){
   const search = (document.getElementById('socioSearch').value || '').toLowerCase();
   const filtro = document.getElementById('socioFilterStatus').value;
   let lista = DATA.socios.filter(s => s.nome.toLowerCase().includes(search));
-  if(filtro) lista = lista.filter(s => s.estado === filtro);
+  if(filtro) lista = lista.filter(s => filtro === 'atraso' ? temAtraso(s) : filtro === 'risco' ? emRisco(s) : s.estado === filtro);
 
   document.getElementById('sociosCount').textContent = DATA.socios.length + (DATA.socios.length===1?' sócio':' sócios');
   const tbody = document.getElementById('sociosTableBody');
@@ -4020,7 +4110,7 @@ async function exportarDadosSocio(){
   const s = DATA.socios.find(x => x.id === id);
   if(!s || !sb || !GYM_ID) return;
   try{
-    const { data: regs, error } = await sb.from('registos').select('*').eq('gym_id', GYM_ID).eq('socio_id', id);
+    const { data: regs, error } = await lerTodasAsLinhas(() => sb.from('registos').select('*').eq('gym_id', GYM_ID).eq('socio_id', id).order('id'));
     if(error) throw error;
     const ficha = Object.assign({}, s); delete ficha.slug;   // o link pessoal não faz parte dos dados
     baixarFicheiroJson({
@@ -4201,6 +4291,11 @@ function calcularEstadoSocio(socio){
   return 'ativo';
 }
 
+// O "estado" mostra um só rótulo; estas duas funções contam cada situação em separado,
+// para quem deve não desaparecer da lista de risco (e vice-versa).
+function temAtraso(s){ return DATA.pagamentos.some(p => p.socioId === s.id && p.estado === 'atraso'); }
+function emRisco(s){ const d = diasDesde(s.ultimaVisita); return d >= 10 && d < 30; }
+
 function recalcularEstadosSocios(){
   DATA.socios.forEach(s=>{ s.estado = calcularEstadoSocio(s); });
 }
@@ -4226,7 +4321,7 @@ function gerarAlertas(){
     });
   });
 
-  DATA.socios.filter(s=>s.estado==='risco').forEach(s=>{
+  DATA.socios.filter(emRisco).forEach(s=>{
     const dias = diasDesde(s.ultimaVisita);
     const numAulas = DATA.aulas.filter(c=>(c.inscricoesSocios||[]).includes(s.id)).length;
     const contextoAulas = numAulas>0 ? ` Está inscrito em ${numAulas} aula${numAulas===1?'':'s'} habitual${numAulas===1?'':'is'}.` : '';
@@ -4387,7 +4482,7 @@ function saveSocio(){
   if(idNovoSocio && GYM_ID) setTimeout(() => abrirQrSocio(idNovoSocio), 250);
 }
 function deleteSocio(id){
-  if(!confirm('Remover este sócio? Isto também apaga os pagamentos e o histórico de progresso associados.')) return;
+  if(!confirm('Remover este sócio? Isto também apaga os pagamentos, o histórico de progresso, as mensagens e as reservas. Não pode ser desfeito.')) return;
   // Guarda só a data e o plano (sem dados pessoais) para as estatísticas de desistências e retenção
   const saiu = DATA.socios.find(x=>x.id===id);
   if(saiu){
@@ -4398,6 +4493,11 @@ function deleteSocio(id){
   DATA.pagamentos = DATA.pagamentos.filter(p=>p.socioId!==id);
   DATA.registosProgresso = (DATA.registosProgresso||[]).filter(r=>r.socioId!==id);
   dbApagarRegistosSocio(id);
+  if(saiu){
+    dbApagarDadosSocio(saiu.slug || saiu.id);
+    // histórico de mensagens enviadas (guardado pelo nome): só se não houver outro sócio com o mesmo nome
+    if(!DATA.socios.some(s => s.nome === saiu.nome)) DATA.mensagens = DATA.mensagens.filter(m => m.destino !== saiu.nome);
+  }
   DATA.aulas.forEach(c=>{
     if(c.inscricoesSocios){
       c.inscricoesSocios = c.inscricoesSocios.filter(sid=>sid!==id);
@@ -4585,6 +4685,8 @@ function renderPlanoTreino(){
         <div class="plano-ex-nome">${idx+1}. ${escapeHtml(ex.nome)}</div>
         <div class="plano-ex-meta">${escapeHtml(ex.seriesReps||'')}${ex.nota ? ' · ' + escapeHtml(ex.nota) : ''}</div>
       </div>
+      <button class="btn-icon-small" aria-label="Subir" ${idx===0?'disabled':''} onclick="moverExercicioPlano('${ex.id}',-1)">↑</button>
+      <button class="btn-icon-small" aria-label="Descer" ${idx===exercicios.length-1?'disabled':''} onclick="moverExercicioPlano('${ex.id}',1)">↓</button>
       <button class="btn-danger" onclick="removerExercicioPlano('${ex.id}')">Remover</button>
     </div>
   `).join('');
@@ -4622,6 +4724,17 @@ function removerExercicioPlano(id){
   saveData();
   renderPlanoTreino();
   showToast('Exercício removido');
+}
+
+function moverExercicioPlano(id, delta){
+  const socioId = document.getElementById('planoSocioSelect').value;
+  const lista = DATA.planosTreino.filter(e=>e.socioId===socioId).sort((a,b)=>a.ordem-b.ordem);
+  const de = lista.findIndex(e=>e.id===id), para = de + delta;
+  if(de < 0 || para < 0 || para >= lista.length) return;
+  [lista[de], lista[para]] = [lista[para], lista[de]];
+  lista.forEach((ex,i)=>{ ex.ordem = i; });
+  saveData();
+  renderPlanoTreino();
 }
 
 let planoDragId = null;
@@ -4930,7 +5043,7 @@ function renderPagamentos(){
       <td data-label="Estado">${tagEstadoPag(p.estado)}</td>
       <td>
         ${p.estado==='pago' ? `<button class="btn-icon-small" onclick="enviarComprovativo('${p.id}')">Comprovativo</button> <button class="btn-icon-small" onclick="descarregarComprovativoPdf('${p.id}')">PDF</button> ` : `<button class="btn-icon-small" onclick="marcarPago('${p.id}')">Marcar pago</button> `}
-        <button class="btn-danger" onclick="deletePagamento('${p.id}')">${p.auto && p.estado!=='pago' ? 'Anular' : 'Remover'}</button>
+        <button class="btn-danger" onclick="deletePagamento('${p.id}')">${p.auto ? 'Anular' : 'Remover'}</button>
       </td>
     </tr>
   `).join('');
@@ -4951,11 +5064,12 @@ function savePagamento(){
   const socioId = document.getElementById('pagamentoSocio').value;
   const valor = Number(document.getElementById('pagamentoValor').value);
   if(!socioId || !valor){ showToast('Indica sócio e valor'); return; }
-  DATA.pagamentos.push({
-    id: uid(), socioId, valor,
-    data: document.getElementById('pagamentoData').value || hojeISO(),
-    estado: document.getElementById('pagamentoEstado').value
-  });
+  const data = document.getElementById('pagamentoData').value || hojeISO();
+  const estado = document.getElementById('pagamentoEstado').value;
+  const novo = { id: uid(), socioId, valor, data, estado };
+  if(estado === 'pendente') novo.vencimento = data;   // passa a "Em atraso" depois desta data
+  DATA.pagamentos.push(novo);
+  processarMensalidades();
   saveData();
   closeModal('modalPagamento');
   renderAll();
@@ -4975,8 +5089,8 @@ function deletePagamento(id){
   if(!p) return;
   // Uma cobrança automática por pagar fica "anulada" (em vez de apagada)
   // para o sistema não a voltar a criar no mês seguinte ao abrir a app.
-  const anular = p.auto && p.estado !== 'pago';
-  if(!confirm(anular ? 'Anular esta cobrança? Deixa de contar como a receber ou em atraso.' : 'Remover este pagamento?')) return;
+  const anular = !!p.auto;
+  if(!confirm(anular ? 'Anular esta cobrança? Deixa de aparecer e de contar na receita, a receber ou em atraso.' : 'Remover este pagamento?')) return;
   if(anular){ p.estado = 'anulado'; }
   else { DATA.pagamentos = DATA.pagamentos.filter(x=>x.id!==id); }
   saveData();
@@ -5025,7 +5139,7 @@ function processarMensalidades(){
       if(!(valor > 0)) return;
 
       let mes = s.cobrarDesde;
-      for(let n = 0; mes <= mesHoje && n < 24; n++){
+      for(let n = 0; mes <= mesHoje && n < 600; n++){   // 600 = só proteção contra datas erradas
         const jaTem = DATA.pagamentos.some(x => x.socioId === s.id &&
           (x.mes === mes || (!x.mes && x.estado === 'pago' && (x.data || '').slice(0, 7) === mes)));
         if(!jaTem){
@@ -5169,6 +5283,7 @@ function renderInstrutores(){
 }
 function openInstrutorModal(id){
   document.getElementById('instrutorId').value = id || '';
+  document.querySelector('#modalInstrutor .modal-title').textContent = id ? 'Editar Instrutor' : 'Novo Instrutor';
   if(id){
     const i = DATA.instrutores.find(x=>x.id===id);
     document.getElementById('instrutorNome').value = i.nome;
@@ -5372,6 +5487,61 @@ function renderGinasioConfig(){
   document.getElementById('cfgPagTitular').value = pg.titular || '';
   document.getElementById('cfgPagNota').value = pg.nota || '';
   renderTemaSwatches();
+  carregarEupago();
+}
+
+// Eupago: a secção só aparece quando o administrador do Ringue ativa os pagamentos online
+async function carregarEupago(){
+  const sec = document.getElementById('secEupago');
+  if(!sec || !sb || !GYM_ID) return;
+  const { data, error } = await sb.rpc('eupago_estado');
+  if(error || !data || !data.disponivel){ sec.style.display = 'none'; return; }
+  sec.style.display = '';
+  const ok = !!data.configurado;
+  document.getElementById('eupEstado').textContent = ok ? `Chave guardada (termina em ${data.chave_final}), ${data.sandbox ? 'modo de teste' : 'modo real'}.` : 'Ainda não há chave guardada.';
+  if(ok) document.getElementById('eupSandbox').checked = !!data.sandbox;
+  document.getElementById('eupConfigurado').style.display = ok ? '' : 'none';
+  document.getElementById('eupUrl').textContent = ok ? `${SUPABASE_URL}/functions/v1/${FN_EUPAGO_AVISO}/${data.webhook_token}` : '';
+  document.getElementById('eupAtivoGym').checked = !!DATA.config.pagamentoOnline;
+}
+async function guardarEupago(btn){
+  const campo = document.getElementById('eupChave');
+  const chave = campo.value.trim();
+  if(chave.length < 10){ showToast('Cola a chave API completa (para mudar o modo também é preciso)', true); return; }
+  btn.disabled = true;
+  const { error } = await sb.rpc('eupago_guardar', { p_api_key: chave, p_sandbox: document.getElementById('eupSandbox').checked });
+  btn.disabled = false;
+  if(error){ falhou('guardar a chave', error); return; }
+  campo.value = '';
+  showToast('Chave guardada');
+  carregarEupago();
+}
+async function testarEupago(btn){
+  btn.disabled = true;
+  const r = await chamarEupago({ acao: 'testar' });
+  btn.disabled = false;
+  if(r.erro) showToast(r.erro, true);
+  else showToast(r.ok ? `Ligação OK (modo de ${r.modo})` : 'A Eupago recusou: ' + r.resposta, !r.ok);
+}
+async function removerEupago(){
+  if(!confirm('Remover a chave da Eupago? Os sócios deixam de poder pagar online.')) return;
+  const { error } = await sb.rpc('eupago_remover');
+  if(error){ falhou('remover a chave', error); return; }
+  ligarPagamentoOnline(false);
+  carregarEupago();
+}
+function ligarPagamentoOnline(ligado){
+  DATA.config.pagamentoOnline = ligado;
+  saveData();
+  showToast(ligado ? 'Pagamento online ativo no portal' : 'Pagamento online desativado');
+}
+async function chamarEupago(body){
+  const { data, error } = await sb.functions.invoke(FN_EUPAGO, { body });
+  if(!error) return data || {};
+  let msg = '';
+  try{ msg = (await error.context.json()).erro; }catch(e){}
+  console.error(error);
+  return { erro: msg || 'Não foi possível contactar o serviço de pagamentos' };
 }
 function saveGinasioConfig(){
   const caixa = document.getElementById('cfgMensalidadesAuto');
