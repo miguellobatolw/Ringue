@@ -99,6 +99,7 @@ code{background:var(--card2);padding:2px 6px;border-radius:6px;font-size:12px;ov
       <button class="tab" role="tab" type="button" data-t="gin">Ginásios</button>
       <button class="tab" role="tab" type="button" data-t="users">Utilizadores</button>
       <button class="tab" role="tab" type="button" data-t="landing">Landing</button>
+      <button class="tab" role="tab" type="button" data-t="pagam">Pagamentos</button>
       <button class="tab" role="tab" type="button" data-t="erros">Erros</button>
       <button class="tab" role="tab" type="button" data-t="equipa">Equipa</button>
     </div>
@@ -139,6 +140,12 @@ code{background:var(--card2);padding:2px 6px;border-radius:6px;font-size:12px;ov
       <div class="meta">Visitas e cliques anónimos. Cada visita é uma abertura da página, não uma pessoa. Não usamos cookies nem guardamos IP.</div>
       <div class="chips" id="fnper" role="group" aria-label="Período do funil"></div>
       <div id="fnres" aria-live="polite"></div>
+    </section>
+
+    <section id="t-pagam" role="tabpanel" hidden>
+      <h2>Pagamentos online (Eupago)</h2>
+      <div class="meta">Interruptor para todos os ginásios. Desligado, nenhum portal de sócio anuncia pagamento online.</div>
+      <div class="card"><p id="eupestado" class="meta">A carregar…</p><button class="btn" type="button" id="eupbtn" disabled>Ativar</button></div>
     </section>
 
     <section id="t-erros" role="tabpanel" hidden>
@@ -230,7 +237,7 @@ function setTab(t){
   tab=t;
   document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.t===t)));
   document.querySelectorAll('[role=tabpanel]').forEach(s=>s.hidden=s.id!=='t-'+t);
-  ({geral:geral,gin:gin,users:users,landing:landing,erros:erros,equipa:equipa})[t]().catch(e=>toast('Erro: '+erro(e),true));
+  ({geral:geral,gin:gin,users:users,landing:landing,pagam:pagam,erros:erros,equipa:equipa})[t]().catch(e=>toast('Erro: '+erro(e),true));
 }
 document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('.tab');if(b)setTab(b.dataset.t);};
 
@@ -298,6 +305,24 @@ $('lpguardar').onclick=async()=>{try{
   $('lpmsg').textContent=r==='ok'?'Guardado.':'Não foi possível guardar.';
 }catch(e){$('lpmsg').textContent=erro(e);}};
 
+/* ---------- pagamentos online ---------- */
+let eupAtivo=false;
+async function pagam(){
+  $('eupbtn').disabled=true;$('eupestado').textContent='A carregar…';
+  let d;
+  try{d=await rpc('ringue_admin_eupago');}catch(e){$('eupestado').textContent='Não foi possível ler o estado. Confirma que correste o ringue-eupago-rgpd.sql no Supabase.';return;}
+  eupAtivo=!!d.ativo;
+  $('eupestado').textContent=(eupAtivo?'Estado: ativo.':'Estado: desligado.')+' Ginásios com chave Eupago guardada: '+d.com_chave+'.';
+  $('eupbtn').textContent=eupAtivo?'Desativar':'Ativar';$('eupbtn').className='btn '+(eupAtivo?'bad':'primary');$('eupbtn').disabled=false;
+}
+$('eupbtn').onclick=async()=>{
+  const ligar=!eupAtivo;
+  if(!await confirmar(ligar?'Ativar pagamentos online':'Desativar pagamentos online',ligar?'Ativar a Eupago para todos os ginásios?':'Desativar a Eupago para todos os ginásios?'))return;
+  $('eupbtn').disabled=true;
+  try{await rpc('ringue_admin_eupago_set',{p_ativo:ligar});toast(ligar?'Eupago ativada.':'Eupago desativada.');}catch(e){toast(erro(e),true);}
+  pagam().catch(e=>toast(erro(e),true));
+};
+
 /* ---------- erros ---------- */
 async function erros(){
   const d=await rpc('ringue_admin_erros');
@@ -306,7 +331,7 @@ async function erros(){
 }
 
 /* ---------- equipa ---------- */
-const AC={equipa_juntar:'juntou à equipa',equipa_remover:'removeu da equipa',landing_contador:'alterou a frase da landing'};
+const AC={equipa_juntar:'juntou à equipa',equipa_remover:'removeu da equipa',landing_contador:'alterou a frase da landing',eupago:'alterou os pagamentos online'};
 async function equipa(){
   const d=await rpc('ringue_admin_equipa');
   $('eqlist').innerHTML=(d.admins||[]).map(a=>'<div class="lin"><div class="t"><b>'+esc(a.email)+(a.eu?' <span class="tag ok">tu</span>':'')+'</b><small>desde '+fd(a.desde)+'</small></div>'+(a.eu?'':'<button class="btn bad" data-rm="'+esc(a.user_id)+'" data-em="'+esc(a.email)+'">Remover</button>')+'</div>').join('');
