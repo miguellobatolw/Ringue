@@ -928,6 +928,12 @@
           <div class="empty-state" id="planoExerciciosEmpty" style="display:none;">Ainda não há exercícios neste plano.</div>
         </div>
 
+        <div class="card" id="planoCopiar" style="margin-top:16px;">
+          <div class="card-title" style="margin-bottom:14px;">Copiar este plano para outro sócio</div>
+          <div class="form-row"><select class="form-select" id="planoDestino" aria-label="Copiar para"></select></div>
+          <button class="btn-secondary" type="button" onclick="copiarPlano()">Copiar plano</button>
+        </div>
+
         <div class="card" style="margin-top:16px; background:var(--panel);">
           <div class="card-title" style="margin-bottom:14px;">Adicionar exercício</div>
           <div class="form-row">
@@ -1599,6 +1605,21 @@
         <button class="btn-block" onclick="logEntry()">Guardar registo</button>
       </div>
 
+      <div class="section-title">Recordes pessoais</div>
+      <div class="card" style="background:var(--panel);">
+        <div class="form-row">
+          <label class="form-label">Exercício</label>
+          <select class="form-select" id="clientPrEx" onchange="document.getElementById('clientPrOutro').style.display = this.value === '__outro__' ? '' : 'none'"></select>
+          <input class="form-input" id="clientPrOutro" placeholder="Nome do exercício" maxlength="60" style="display:none; margin-top:8px;">
+        </div>
+        <div class="form-row">
+          <label class="form-label">Carga (kg)</label>
+          <input class="form-input" type="number" step="0.5" inputmode="decimal" id="clientPrKg" placeholder="60">
+        </div>
+        <button class="btn-block" onclick="registarPR(this)">Guardar recorde</button>
+        <div id="clientPrLista" style="margin-top:14px;"></div>
+      </div>
+
       <div class="section-title">Evolução do peso</div>
       <div class="card" style="background:var(--panel);" id="clientGrafico"></div>
 
@@ -1713,7 +1734,7 @@
    a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
    NUNCA coloques aqui a chave "service_role".
 */
-const APP_VERSION = '2.7.1';
+const APP_VERSION = '2.11.0';
 // Nomes (slug) das Edge Functions da Eupago no Supabase
 const FN_EUPAGO = 'clever-task';
 const FN_EUPAGO_AVISO = 'rapid-task'; // sobe a cada atualização entregue
@@ -1867,7 +1888,7 @@ async function obterSubscricaoPush(){
 // Só com um toque do utilizador (botão 🔔): pede a licença se ainda não foi dada
 async function subscreverPush(){
   if(!('PushManager' in window)){ showToast('Este telemóvel só permite notificações com a app instalada no ecrã principal'); return null; }
-  if(Notification.permission !== 'granted' && await Notification.requestPermission() !== 'granted'){ showToast('Notificações não autorizadas'); return null; }
+  if(Notification.permission !== 'granted' && await Notification.requestPermission() !== 'granted'){ if(Notification.permission === 'denied') ajudaNotificacoes(); else showToast('Notificações não autorizadas'); return null; }
   return obterSubscricaoPush();
 }
 // Identifica a conta (gestor ou sócio) a que este aparelho está ligado: o botão só fica "ativo" para a conta certa
@@ -1907,6 +1928,14 @@ async function registarPushComRetry(sub, gestor){
   }
   throw ultimo;
 }
+// A permissão foi recusada: a app não pode voltar a pedir, só o utilizador a pode repor
+function ajudaNotificacoes(){
+  alert('As notificações estão bloqueadas para a Ringue.\n\n' +
+    'App instalada no Android: mantém o dedo no ícone → Informações da app → Notificações → desliga e volta a ligar.\n\n' +
+    'No Chrome: toca no ícone à esquerda do endereço → Permissões → Notificações → Permitir.\n\n' +
+    'No iPhone: Definições → Notificações → Ringue → Permitir.\n\n' +
+    'Depois fecha a app, volta a abrir e toca no sino.');
+}
 // Estado do botão das notificações.
 // O texto vem SÓ de dados guardados (síncrono, sem esperar pelo telemóvel), por isso nunca "pisca" para
 // desativado ao mudar de separador. Se algo estiver mesmo diferente, a verificação corre em segundo plano
@@ -1926,7 +1955,7 @@ function atualizarEstadoNotif(){
     b.classList.toggle('ativo', ligado);                            // gestor: verde quando ativas, cinzento quando não
     b.classList.toggle('desligado', !gestor && !ligado);            // sócio: igual (cinzento quando não ativas)
     if(desligado) b.textContent = texto;
-    else if(perm === 'denied') b.textContent = '🔕 Bloqueadas no telemóvel';
+    else if(perm === 'denied') b.textContent = '🔕 Bloqueadas — toca para resolver';
     else if(perm === 'granted' && registadoParaEstaConta) b.textContent = _registoFalhou ? '⚠️ Toca para religar as notificações' : '🔔 Notificações ativas';
     else if(perm === 'granted' && contaLigada && !_registoFalhou && valor) b.textContent = '🔔 A ligar notificações…';
     else b.textContent = texto;
@@ -3069,6 +3098,7 @@ function renderPortalCliente(){
   }
 
   renderMetaSocio(registos);
+  renderRecordes(prs);
   iniciarSeparadorSocio();
   document.getElementById('clientChalkGrid').innerHTML = `
     <div class="chalk-stat">
@@ -3465,6 +3495,50 @@ async function registarCheckinHoje(){
   }finally{
     _checkinEmCurso = false;
   }
+}
+
+// A melhor carga de cada exercício
+function melhoresPR(prs){
+  const m = new Map();
+  prs.forEach(r => { const a = m.get(r.exercicio); if(!a || Number(r.valor) > Number(a.valor)) m.set(r.exercicio, r); });
+  return [...m.values()].sort((a,b) => String(a.exercicio).localeCompare(String(b.exercicio), 'pt'));
+}
+function renderRecordes(prs){
+  const sel = document.getElementById('clientPrEx');
+  if(!sel.options.length){
+    sel.innerHTML = '<option value="">Escolhe…</option>' + Object.entries(BIBLIOTECA_EXERCICIOS).map(([g, l]) =>
+      `<optgroup label="${escapeHtml(g)}">${l.map(e => `<option>${escapeHtml(e.nome)}</option>`).join('')}</optgroup>`).join('') +
+      '<option value="__outro__">Outro…</option>';
+  }
+  document.getElementById('clientPrLista').innerHTML = melhoresPR(prs).map(r =>
+    `<div class="member-row"><div class="member-info"><div class="member-name">${escapeHtml(r.exercicio)}</div>
+      <div class="member-meta">${formatarData(r.data)}</div></div><strong>${Number(r.valor).toLocaleString('pt-PT')} kg</strong></div>`).join('');
+}
+async function registarPR(btn){
+  if(!CLIENT_CONTEXT){ showToast('Link inválido'); return; }
+  const sel = document.getElementById('clientPrEx');
+  const outro = document.getElementById('clientPrOutro');
+  const kgInput = document.getElementById('clientPrKg');
+  const exercicio = sel.value === '__outro__' ? outro.value.trim() : sel.value;
+  const valor = Number(kgInput.value);
+  if(!exercicio){ showToast('Escolhe o exercício'); return; }
+  if(!(valor > 0 && valor <= 1000)){ showToast('Indica a carga em kg'); return; }
+
+  const { dadosGinasio, socio } = CLIENT_CONTEXT;
+  const anterior = dadosGinasio.registosProgresso
+    .filter(r => r.socioId === socio.id && r.tipo === 'pr' && r.exercicio === exercicio)
+    .reduce((m, r) => Math.max(m, Number(r.valor)), 0);
+  if(valor <= anterior){ showToast(`O teu recorde neste exercício é ${anterior.toLocaleString('pt-PT')} kg`); return; }
+
+  const reg = { id: novoId(), socioId: socio.id, tipo: 'pr', exercicio, valor, data: hojeISO(), nota: '' };
+  btn.disabled = true;
+  const { error } = await enviarRegistoPortal(reg);
+  btn.disabled = false;
+  if(error){ console.error(error); showToast(mensagemErro(error, 'guardar'), true); return; }
+  dadosGinasio.registosProgresso.push(reg);
+  kgInput.value = ''; outro.value = '';
+  renderPortalCliente();
+  showToast('Novo recorde! 🏆');
 }
 
 async function logEntry(){
@@ -4661,6 +4735,11 @@ function renderPlanoTreino(){
     .filter(e=>e.socioId===socioId)
     .sort((a,b)=>a.ordem-b.ordem);
 
+  const outros = DATA.socios.filter(s => s.id !== socioId);
+  document.getElementById('planoCopiar').style.display = exercicios.length && outros.length ? '' : 'none';
+  document.getElementById('planoDestino').innerHTML = '<option value="">Escolhe o sócio…</option>' +
+    outros.map(s=>`<option value="${s.id}">${escapeHtml(s.nome)}</option>`).join('');
+
   const lista = document.getElementById('planoExerciciosLista');
   const empty = document.getElementById('planoExerciciosEmpty');
   empty.style.display = exercicios.length ? 'none' : 'block';
@@ -4679,6 +4758,21 @@ function renderPlanoTreino(){
       <button class="btn-danger" onclick="removerExercicioPlano('${ex.id}')">Remover</button>
     </div>
   `).join('');
+}
+// Acrescenta os exercícios no fim do plano do outro sócio (não apaga nada)
+function copiarPlano(){
+  const origem = document.getElementById('planoSocioSelect').value;
+  const destino = document.getElementById('planoDestino').value;
+  if(!destino){ showToast('Escolhe o sócio que vai receber o plano'); return; }
+  const plano = DATA.planosTreino.filter(e=>e.socioId===origem).sort((a,b)=>a.ordem-b.ordem);
+  if(!plano.length) return;
+  const atuais = DATA.planosTreino.filter(e=>e.socioId===destino);
+  if(atuais.length && !confirm(`${nomeSocio(destino)} já tem ${atuais.length} exercício(s). Os ${plano.length} copiados ficam no fim. Continuar?`)) return;
+  let ordem = atuais.reduce((m,e)=>Math.max(m,e.ordem), -1);
+  plano.forEach(e => DATA.planosTreino.push(Object.assign({}, e, { id: uid(), socioId: destino, ordem: ++ordem })));
+  saveData();
+  document.getElementById('planoDestino').value = '';
+  showToast('Plano copiado para ' + nomeSocio(destino));
 }
 function adicionarExercicioPlano(){
   const sel = document.getElementById('planoSocioSelect');
@@ -5041,10 +5135,20 @@ function nomeSocio(id){
   const s = DATA.socios.find(x=>x.id===id);
   return s ? s.nome : '—';
 }
+// Mensalidade por pagar mais antiga do sócio
+function cobrancaEmAberto(socioId){
+  return DATA.pagamentos.filter(p => p.socioId === socioId && (p.estado === 'pendente' || p.estado === 'atraso'))
+    .sort((a,b) => (a.data || '').localeCompare(b.data || ''))[0];
+}
+function preencherValorPagamento(){
+  const aberta = cobrancaEmAberto(document.getElementById('pagamentoSocio').value);
+  document.getElementById('pagamentoValor').value = aberta ? aberta.valor : (DATA.config.preco || 35);
+}
 function openPagamentoModal(){
   const sel = document.getElementById('pagamentoSocio');
   sel.innerHTML = DATA.socios.map(s=>`<option value="${s.id}">${escapeHtml(s.nome)}</option>`).join('');
-  document.getElementById('pagamentoValor').value = DATA.config.preco || 35;
+  sel.onchange = preencherValorPagamento;
+  preencherValorPagamento();
   document.getElementById('pagamentoData').value = hojeISO();
   document.getElementById('pagamentoEstado').value = 'pago';
   openModal('modalPagamento');
@@ -5055,6 +5159,16 @@ function savePagamento(){
   if(!socioId || !valor){ showToast('Indica sócio e valor'); return; }
   const data = document.getElementById('pagamentoData').value || hojeISO();
   const estado = document.getElementById('pagamentoEstado').value;
+  // um pagamento recebido pode liquidar a mensalidade em aberto, em vez de ficar em duplicado
+  const aberta = estado === 'pago' ? cobrancaEmAberto(socioId) : null;
+  if(aberta && confirm(`Este sócio tem uma mensalidade por pagar de €${Number(aberta.valor)} (vence ${formatarData(aberta.data)}).\n\nOK: dar essa mensalidade como paga com €${valor}.\nCancelar: registar como outro pagamento (a mensalidade continua por pagar).`)){
+    Object.assign(aberta, { estado: 'pago', valor, data });
+    saveData();
+    closeModal('modalPagamento');
+    renderAll();
+    showToast('Mensalidade paga');
+    return;
+  }
   const novo = { id: uid(), socioId, valor, data, estado };
   if(estado === 'pendente') novo.vencimento = data;   // passa a "Em atraso" depois desta data
   DATA.pagamentos.push(novo);
@@ -5725,7 +5839,15 @@ async function exportBackup(){
         if(!data || data.length < passo) break;
       }
       copia.registosProgresso.forEach(r => { if(fotos[r.id]) r.foto = fotos[r.id]; });
-    }catch(e){ console.error(e); showToast('Atenção: o backup segue sem as fotos dos check-ins', true); }
+      // a prova do consentimento de cada registo (RGPD) também vai na cópia
+      const c = await lerTodasAsLinhas(() => sb.from('registos').select('id, consentimento_registos, consentimento_foto').eq('gym_id', GYM_ID).order('id'));
+      if(c.error) throw c.error;
+      const consent = new Map((c.data || []).map(x => [x.id, x]));
+      copia.registosProgresso.forEach(r => {
+        const x = consent.get(r.id);
+        if(x) Object.assign(r, { consentimentoRegistos: x.consentimento_registos, consentimentoFoto: x.consentimento_foto });
+      });
+    }catch(e){ console.error(e); showToast('Atenção: o backup segue incompleto (fotos ou consentimentos)', true); }
   }
   const blob = new Blob([JSON.stringify(copia, null, 2)], { type:'application/json' });
   descarregarFicheiro(blob, 'ringue-backup.json');
@@ -5733,10 +5855,15 @@ async function exportBackup(){
 }
 async function aplicarDadosImportados(imported){
   const regs = Array.isArray(imported.registosProgresso) ? imported.registosProgresso : [];
-  DATA = Object.assign(defaultData(), imported);
-
-  const del = await sb.from('registos').delete().eq('gym_id', GYM_ID);
-  if(del.error) throw del.error;
+  // Primeiro grava os registos novos e só depois apaga os antigos: se falhar a meio, nada se perde
+  const antigos = await lerTodasAsLinhas(() => sb.from('registos').select('id').eq('gym_id', GYM_ID).order('id'));
+  if(antigos.error) throw antigos.error;
+  const apagar = async ids => {
+    for(let i = 0; i < ids.length; i += 100){
+      const del = await sb.from('registos').delete().eq('gym_id', GYM_ID).in('id', ids.slice(i, i + 100));
+      if(del.error) throw del.error;
+    }
+  };
 
   const tiposValidos = ['peso', 'pr', 'checkin'];
   const rows = regs
@@ -5744,12 +5871,15 @@ async function aplicarDadosImportados(imported){
     .map(r => ({
       id: novoId(), gym_id: GYM_ID, socio_id: r.socioId, tipo: r.tipo,
       valor: (r.valor === undefined || r.valor === null || r.valor === '') ? null : Number(r.valor),
-      exercicio: r.exercicio || null, nota: r.nota || null, data: r.data, foto: fotoSegura(r.foto) ? r.foto : null
+      exercicio: r.exercicio || null, nota: r.nota || null, data: r.data, foto: fotoSegura(r.foto) ? r.foto : null,
+      consentimento_registos: r.consentimentoRegistos || null, consentimento_foto: r.consentimentoFoto || null
     }));
   for(let i = 0; i < rows.length; i += 50){
     const ins = await sb.from('registos').insert(rows.slice(i, i + 50));
-    if(ins.error) throw ins.error;
+    if(ins.error){ await apagar(rows.slice(0, i).map(x => x.id)); throw ins.error; }
   }
+  await apagar((antigos.data || []).map(x => x.id));
+  DATA = Object.assign(defaultData(), imported);
   DATA.registosProgresso = rows.map(mapearRegisto);
 
   saveData();
@@ -5769,7 +5899,7 @@ function importBackup(event){
       showToast('Backup importado com sucesso');
     }catch(err){
       console.error(err);
-      showToast('Ficheiro inválido — importação cancelada');
+      showToast('Não foi possível importar — confirma o ficheiro e a ligação', true);
     }
   };
   reader.readAsText(file);
