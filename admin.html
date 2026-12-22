@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#151513">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://domcnmaljzgunxzndwys.supabase.co https://cdn.jsdelivr.net; base-uri 'none'; form-action 'none'">
+<title>Ringue · Administração</title>
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#151513;--card:#1f1f1a;--card2:#262620;--line:#2e2e26;--ink:#f6f6ee;--mute:#9a9a8c;--acc:#c6f135;--on:#151513;--bad:#ff6a4a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top,0) 0 40px}
+.w{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:0}
+h2{font-size:16px;margin:26px 0 6px}
+.meta{color:var(--mute);font-size:13px}
+.erro{color:var(--bad);font-size:14px;min-height:1em;margin:6px 0 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+.topo{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.acoes{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.acoes.fim{justify-content:flex-end}
+.btn{font:inherit;font-size:13px;font-weight:600;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;padding:9px 13px;cursor:pointer;text-decoration:none;display:inline-block}
+.btn.primary{background:var(--acc);color:var(--on);border-color:var(--acc)}
+.btn.bad{color:var(--bad);border-color:var(--bad)}
+.btn:disabled{opacity:.5;cursor:default}
+input.f,input[type=email],input[type=password]{width:100%;font:inherit;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin:6px 0}
+input.f.grow{flex:1;min-width:180px;margin:0}
+input.auto{width:auto}
+.w160{width:160px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.tab{font:inherit;font-size:14px;font-weight:600;background:transparent;color:var(--mute);border:0;border-bottom:3px solid transparent;padding:10px 12px;cursor:pointer;white-space:nowrap}
+.tab[aria-selected=true]{color:var(--acc);border-bottom-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat b{display:block;font-size:26px;color:var(--acc);line-height:1.1}
+.stat small{color:var(--mute);font-size:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.chip{font:inherit;font-size:12px;font-weight:600;background:transparent;color:var(--mute);border:1px solid var(--line);border-radius:100px;padding:6px 12px;cursor:pointer}
+.chip.on{background:var(--acc);color:var(--on);border-color:var(--acc)}
+.lin{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:11px 0;border-top:1px solid var(--line)}
+.lin .t{flex:1;min-width:0}
+.lin b{display:block;overflow-wrap:anywhere}
+.lin small{display:block;color:var(--mute);font-size:12px;overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:100px;padding:2px 8px;background:var(--card2);color:var(--mute);margin:2px 4px 0 0}
+.tag.ok{background:rgba(198,241,53,.15);color:var(--acc)}
+.tag.bad{background:rgba(255,106,74,.15);color:var(--bad)}
+.barra{height:10px;background:var(--card2);border-radius:6px;overflow:hidden;margin-top:6px}
+.barra span{display:block;height:100%;background:var(--acc);border-radius:6px}
+.fun{margin:12px 0}
+.fun .l{display:flex;justify-content:space-between;font-size:14px}
+.sem{display:flex;align-items:flex-end;gap:6px;height:110px;margin:12px 0 4px}
+.sem div{flex:1;background:var(--acc);border-radius:5px 5px 0 0;min-height:3px;position:relative}
+.sem div i{position:absolute;top:-17px;left:0;right:0;text-align:center;font-style:normal;font-size:11px;color:var(--mute)}
+.semlb{display:flex;gap:6px;font-size:10px;color:var(--mute)}
+.semlb span{flex:1;text-align:center}
+label.cb{display:flex;gap:8px;align-items:center;margin:10px 0}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;max-width:380px;width:calc(100% - 32px)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%}
+.toast.on{opacity:1}
+[hidden]{display:none!important}
+code{background:var(--card2);padding:2px 6px;border-radius:6px;font-size:12px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div class="w">
+
+<p id="carregar" class="meta">A carregar… Se esta mensagem não desaparecer em poucos segundos, verifica a ligação à internet.</p>
+
+<form id="login" class="card" autocomplete="on" hidden>
+  <h1>Administração</h1>
+  <p class="meta">Entra com a conta de administrador do Ringue.</p>
+  <input id="email" type="email" inputmode="email" placeholder="Email" autocomplete="username" aria-label="Email" required>
+  <input id="pass" type="password" placeholder="Palavra-passe" autocomplete="current-password" aria-label="Palavra-passe" required>
+  <div class="acoes"><button class="btn primary" type="submit" id="entrar">Entrar</button><button class="btn" type="button" id="google">Entrar com Google</button></div>
+  <p class="erro" id="erro-login" role="alert"></p>
+  <p class="meta">Se já tens a sessão aberta na app, esta página entra sozinha.</p>
+</form>
+
+<main id="painel" hidden>
+  <div class="topo">
+    <h1>Ringue · Administração</h1>
+    <div class="acoes"><span class="meta" id="quem"></span><a class="btn" href="./">Voltar à app</a><button class="btn" type="button" id="atualizar">Atualizar</button><button class="btn" type="button" id="sair">Sair</button></div>
+  </div>
+
+  <div id="semacesso" class="card" hidden>
+    <p class="erro"><b>Esta conta não tem acesso de administração.</b></p>
+    <p class="meta">Pede a um administrador para a juntar em «Equipa». O teu email: <b id="meumail"></b></p>
+    <p class="meta">Se és o primeiro administrador, corre no Supabase (SQL Editor): <code id="meusql"></code></p>
+    <p class="meta" id="semdet"></p>
+  </div>
+
+  <div id="dados" hidden>
+    <div class="tabs" role="tablist" aria-label="Secções">
+      <button class="tab" role="tab" type="button" data-t="geral">Visão geral</button>
+      <button class="tab" role="tab" type="button" data-t="gin">Ginásios</button>
+      <button class="tab" role="tab" type="button" data-t="users">Utilizadores</button>
+      <button class="tab" role="tab" type="button" data-t="landing">Landing</button>
+      <button class="tab" role="tab" type="button" data-t="erros">Erros</button>
+      <button class="tab" role="tab" type="button" data-t="equipa">Equipa</button>
+    </div>
+
+    <section id="t-geral" role="tabpanel">
+      <h2>Utilização do Ringue</h2>
+      <div class="meta">Números das contas de ginásio. Só contagens: nunca se veem nomes nem registos dos sócios.</div>
+      <div id="geral"></div>
+    </section>
+
+    <section id="t-gin" role="tabpanel" hidden>
+      <h2>Ginásios</h2>
+      <div class="meta">Quem está a usar e quem está parado. A «última alteração» é a última vez que o ginásio gravou dados.</div>
+      <div class="chips" id="gf" role="group" aria-label="Filtrar ginásios"></div>
+      <div class="acoes"><input class="f grow" id="gq" type="search" placeholder="Nome do ginásio ou email" aria-label="Procurar ginásio"><button class="btn" type="button" id="gcsv">⬇ Exportar CSV</button></div>
+      <div id="glist"></div>
+      <div class="meta" id="gnum" aria-live="polite"></div>
+    </section>
+
+    <section id="t-users" role="tabpanel" hidden>
+      <h2>Versões da app em uso</h2>
+      <div class="meta">Quem tem conta, quando abriu a app pela última vez e se tem a versão atual. A atividade é registada no máximo uma vez por hora e por conta; quem ainda não abriu a versão com este registo aparece «sem registo».</div>
+      <div id="vers"></div>
+      <div class="chips" id="uf" role="group" aria-label="Filtrar utilizadores"></div>
+      <div class="acoes"><input class="f grow" id="uq" type="search" placeholder="Procurar por email ou ginásio" aria-label="Procurar utilizador"><button class="btn" type="button" id="ucsv">⬇ Exportar CSV</button></div>
+      <div id="ulist"></div>
+      <div class="meta" id="unum" aria-live="polite"></div>
+    </section>
+
+    <section id="t-landing" role="tabpanel" hidden>
+      <h2>Frase na página de apresentação</h2>
+      <div class="meta">Mostra «N ginásios já usam o Ringue» na landing. Só liga quando o número for algo de que te orgulhes: é o número real de contas.</div>
+      <label class="cb meta"><input type="checkbox" id="lpativo"> <span>Mostrar a frase na landing</span></label>
+      <label class="meta" for="lpmin">Só mostrar a partir de (ginásios)</label>
+      <input class="f auto w160" id="lpmin" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="0">
+      <div class="acoes"><button class="btn primary" type="button" id="lpguardar">Guardar</button><span class="meta" id="lpmsg" role="status"></span></div>
+      <h2>Funil da página de apresentação</h2>
+      <div class="meta">Visitas e cliques anónimos. Cada visita é uma abertura da página, não uma pessoa. Não usamos cookies nem guardamos IP.</div>
+      <div class="chips" id="fnper" role="group" aria-label="Período do funil"></div>
+      <div id="fnres" aria-live="polite"></div>
+    </section>
+
+    <section id="t-erros" role="tabpanel" hidden>
+      <h2>Erros da app</h2>
+      <div class="meta">Os erros mais recentes enviados pelas apps (curtos, sem emails nem dados pessoais).</div>
+      <div id="errres"></div>
+      <div id="errlist"></div>
+    </section>
+
+    <section id="t-equipa" role="tabpanel" hidden>
+      <h2>Equipa de administração</h2>
+      <div class="meta">Quem tem acesso a esta área. Só se pode juntar quem já tem conta no Ringue.</div>
+      <div id="eqlist"></div>
+      <div class="acoes"><input class="f grow" id="eqmail" type="email" inputmode="email" autocomplete="off" placeholder="Email da conta" aria-label="Email da conta a juntar"><button class="btn primary" type="button" id="eqadd">Juntar</button></div>
+      <div class="meta" id="eqmsg" role="status"></div>
+      <h2>Registo de ações</h2>
+      <div class="meta">As últimas 40 ações de administração: quem fez o quê.</div>
+      <div id="reglist"></div>
+    </section>
+  </div>
+</main>
+</div>
+
+<dialog id="dConf"><h2 id="dcT" style="margin-top:0">Confirmar</h2><p id="dcM"></p><div class="acoes fim"><button class="btn" type="button" id="dcNo">Cancelar</button><button class="btn primary" type="button" id="dcOk">Confirmar</button></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(function(){
+const SUPABASE_URL='https://domcnmaljzgunxzndwys.supabase.co';
+const SUPABASE_KEY='sb_publishable_j-FGWfpfEiSoN4iMVwrR-w_BGOiNYbL';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nz=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const fd=t=>t?new Date(t).toLocaleDateString('pt-PT'):'—';
+const fdt=t=>t?new Date(t).toLocaleString('pt-PT'):'';
+function ago(t){if(!t)return 'nunca';const m=Math.round((Date.now()-new Date(t))/6e4);if(m<2)return 'agora';if(m<60)return 'há '+m+' min';const h=Math.round(m/60);if(h<24)return 'há '+h+' h';const d=Math.round(h/24);return d<60?'há '+d+' d':'há '+Math.round(d/30)+' meses';}
+function vcmp(a,b){const x=String(a||'0').split('.').map(Number),y=String(b||'0').split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d;}return 0;}
+let sb=null,tab='geral',busy=false,D={gin:[],uso:[]},fg='todos',fu='todos',per=30;
+
+function toast(t,bad){const e=$('toast');e.textContent=t;e.style.borderColor=bad?'var(--bad)':'var(--line)';e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),3200);}
+function confirmar(titulo,texto){return new Promise(res=>{$('dcT').textContent=titulo;$('dcM').textContent=texto;const d=$('dConf');const fim=v=>{d.close();res(v);};$('dcNo').onclick=()=>fim(false);$('dcOk').onclick=()=>fim(true);d.showModal();});}
+async function rpc(fn,args){const r=await sb.rpc(fn,args);if(r.error)throw r.error;return r.data;}
+function erro(e){return (e&&e.message)||'Não foi possível concluir.';}
+function mostrar(v){$('carregar').hidden=true;$('login').hidden=v!=='login';$('painel').hidden=v!=='painel';}
+function stat(n,l){return '<div class="stat"><b>'+esc(n)+'</b><small>'+esc(l)+'</small></div>';}
+function csv(nome,cab,linhas){
+  const cel=v=>{v=v==null?'':String(v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
+  const txt='\ufeff'+[cab].concat(linhas).map(r=>r.map(cel).join(';')).join('\r\n');
+  const u=URL.createObjectURL(new Blob([txt],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
+  a.href=u;a.download=nome;a.style.display='none';document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(u);},4000);
+}
+function chips(el,lista,atual,cont){el.innerHTML=lista.map(f=>'<button type="button" class="chip'+(atual===f[0]?' on':'')+'" data-f="'+f[0]+'">'+esc(f[1])+(cont?' ('+cont(f[0])+')':'')+'</button>').join('');}
+
+/* ---------- acesso ---------- */
+async function entrar(session){
+  if(busy)return;busy=true;
+  try{
+    if(!session){mostrar('login');return;}
+    mostrar('painel');
+    $('quem').textContent=session.user.email||'';
+    $('meumail').textContent=session.user.email||'';
+    $('meusql').textContent="insert into public.ringue_admins (user_id) values ('"+session.user.id+"');";
+    let ok=false;$('semdet').textContent='';
+    try{ok=(await rpc('ringue_is_admin'))===true;}catch(e){$('semdet').textContent='Não foi possível verificar o acesso: '+erro(e);}
+    $('semacesso').hidden=ok;$('dados').hidden=!ok;
+    if(ok)setTab(tab);
+  }finally{busy=false;}
+}
+if(typeof supabase==='undefined'){mostrar('login');$('erro-login').textContent='Não foi possível carregar a biblioteca do Supabase. Verifica a internet.';}
+else{
+  sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+  sb.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>{if(ev==='TOKEN_REFRESHED')return;entrar(session);},0);});
+}
+$('login').onsubmit=async ev=>{
+  ev.preventDefault();if(!sb)return;
+  const em=$('email').value.trim(),pw=$('pass').value;$('erro-login').textContent='';$('entrar').disabled=true;
+  try{const r=await sb.auth.signInWithPassword({email:em,password:pw});$('pass').value='';
+    if(r.error)$('erro-login').textContent=/invalid login/i.test(r.error.message||'')?'Email ou palavra-passe incorretos.':'Não foi possível entrar.';}
+  catch(e){$('erro-login').textContent='Sem ligação à internet.';}
+  $('entrar').disabled=false;
+};
+$('google').onclick=async()=>{if(!sb)return;const r=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(r.error)$('erro-login').textContent='O login com Google não está ativo. Usa email e palavra-passe.';};
+$('sair').onclick=()=>sb.auth.signOut();
+$('atualizar').onclick=()=>setTab(tab);
+
+/* ---------- separadores ---------- */
+function setTab(t){
+  tab=t;
+  document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.t===t)));
+  document.querySelectorAll('[role=tabpanel]').forEach(s=>s.hidden=s.id!=='t-'+t);
+  ({geral:geral,gin:gin,users:users,landing:landing,erros:erros,equipa:equipa})[t]().catch(e=>toast('Erro: '+erro(e),true));
+}
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('.tab');if(b)setTab(b.dataset.t);};
+
+/* ---------- visão geral ---------- */
+async function geral(){
+  $('geral').innerHTML='<div class="meta">A carregar…</div>';
+  const d=await rpc('ringue_admin_resumo');
+  const T=[['ginasios','Ginásios'],['novos_7d','Novos (7 dias)'],['novos_30d','Novos (30 dias)'],['socios','Sócios no total'],['instrutores','Instrutores'],['aulas','Aulas criadas'],['checkins_30d','Check-ins (30 dias)'],['registos_30d','Registos (30 dias)'],['reservas_futuras','Reservas futuras'],['mensagens','Mensagens no chat'],['push','Dispositivos com avisos'],['pt_com_pin','Instrutores com PIN'],['com_logo','Com logótipo'],['com_cor','Com cor própria']];
+  const mx=Math.max.apply(null,(d.semanas||[]).map(s=>s.n).concat([1]));
+  const base=d.com_registo_uso||0,pc=n=>base?Math.round(n*100/base)+'%':'—';
+  $('geral').innerHTML='<div class="grid">'+T.map(x=>stat(d[x[0]],x[1])).join('')+'</div>'
+   +'<h2>Novas contas por semana</h2><div class="sem">'+(d.semanas||[]).map(s=>'<div style="height:'+Math.max(3,Math.round(s.n*100/mx))+'%"><i>'+s.n+'</i></div>').join('')+'</div>'
+   +'<div class="semlb">'+(d.semanas||[]).map(s=>'<span>'+new Date(s.semana).toLocaleDateString('pt-PT',{day:'2-digit',month:'2-digit'})+'</span>').join('')+'</div>'
+   +'<h2>Regresso das contas</h2><div class="meta">Quantas contas abriram a app (entre as '+base+' com registo de uso). Quem ainda não abriu a versão que regista o uso não conta aqui.</div>'
+   +'<div class="grid">'+stat(d.abertos_1d+' ('+pc(d.abertos_1d)+')','Abriram nas últimas 24 h')+stat(d.abertos_7d+' ('+pc(d.abertos_7d)+')','Nos últimos 7 dias')+stat(d.abertos_30d+' ('+pc(d.abertos_30d)+')','Nos últimos 30 dias')+stat(d.alterados_7d,'Ginásios que gravaram dados (7 dias)')+stat(d.parados_30d,'Parados há mais de 30 dias')+'</div>';
+}
+
+/* ---------- ginásios ---------- */
+const GF=[['todos','Todos'],['ativos','Ativos (7 dias)'],['parados','Parados (+30 dias)'],['novos','Novos (14 dias)'],['vazios','Sem sócios']];
+function gOk(x,k){const u=Date.now()-new Date(x.ultima);if(k==='ativos')return u<7*864e5;if(k==='parados')return u>30*864e5;if(k==='novos')return Date.now()-new Date(x.criada)<14*864e5;if(k==='vazios')return !x.socios;return true;}
+async function gin(){D.gin=await rpc('ringue_admin_ginasios')||[];drawGin();}
+function drawGin(){
+  const q=nz($('gq').value);chips($('gf'),GF,fg,k=>D.gin.filter(x=>gOk(x,k)).length);
+  const a=D.gin.filter(x=>gOk(x,fg)&&(!q||nz((x.nome||'')+' '+(x.email||'')).indexOf(q)>=0));
+  $('glist').innerHTML=a.map(x=>'<div class="lin"><div class="t"><b>'+esc(x.nome||'(sem nome)')+'</b><small>'+esc(x.email||'sem email')+'</small><small>'+x.socios+' sócio(s) · '+x.instrutores+' instrutor(es) · '+x.aulas+' aula(s) · criada '+fd(x.criada)+'</small>'
+    +'<span class="tag'+(x.logo?' ok':'')+'">'+(x.logo?'com logótipo':'sem logótipo')+'</span><span class="tag'+(x.pins?' ok':'')+'">'+x.pins+' PIN PT</span></div><div class="meta" style="text-align:right;white-space:nowrap">última alteração<br><b>'+ago(x.ultima)+'</b></div></div>').join('')||'<div class="meta">Sem resultados.</div>';
+  $('gnum').textContent=a.length+' de '+D.gin.length+' ginásio(s)';
+}
+$('gf').onclick=e=>{const b=e.target.closest('[data-f]');if(b){fg=b.dataset.f;drawGin();}};
+$('gq').oninput=drawGin;
+$('gcsv').onclick=()=>csv('ringue-ginasios.csv',['Ginásio','Email','Sócios','Instrutores','Aulas','Logótipo','PINs PT','Última alteração','Conta criada'],D.gin.map(x=>[x.nome,x.email,x.socios,x.instrutores,x.aulas,x.logo?'sim':'não',x.pins,fdt(x.ultima),fdt(x.criada)]));
+
+/* ---------- utilizadores ---------- */
+const UF=[['todos','Todos'],['inst','Instalada'],['nav','Só no browser'],['old','Desatualizada'],['sem','Sem registo']];
+function uMax(){return D.uso.reduce((m,x)=>x.versao&&vcmp(x.versao,m)>0?x.versao:m,'0');}
+function uOk(x,k,mx){if(k==='inst')return !!x.instalada;if(k==='nav')return !!x.versao&&!x.instalada;if(k==='old')return !!x.versao&&vcmp(x.versao,mx)<0;if(k==='sem')return !x.versao;return true;}
+async function users(){D.uso=await rpc('ringue_admin_utilizadores')||[];drawUsers();}
+function drawUsers(){
+  const mx=uMax(),q=nz($('uq').value);chips($('uf'),UF,fu,k=>D.uso.filter(x=>uOk(x,k,mx)).length);
+  const vs={};D.uso.forEach(x=>{if(x.versao)vs[x.versao]=(vs[x.versao]||0)+1;});
+  const vl=Object.keys(vs).sort((a,b)=>vcmp(b,a)).map(v=>esc(v)+' ×'+vs[v]+(v===mx?' (atual)':'')).join(' · ');
+  $('vers').innerHTML='<div class="grid">'+stat(D.uso.length,'contas')+stat(D.uso.filter(x=>x.instalada).length,'com a app instalada')+stat(D.uso.filter(x=>x.versao&&vcmp(x.versao,mx)<0).length,'desatualizadas')+stat(D.uso.filter(x=>!x.versao).length,'sem registo')+'</div><div class="meta">Versões em uso: '+(vl||'ainda sem registo')+'</div>';
+  const a=D.uso.filter(x=>uOk(x,fu,mx)&&(!q||nz((x.email||'')+' '+(x.nome||'')).indexOf(q)>=0));
+  $('ulist').innerHTML=a.map(x=>{const old=x.versao&&vcmp(x.versao,mx)<0;
+    return '<div class="lin"><div class="t"><b>'+esc(x.nome||x.email||'—')+'</b><small>'+esc(x.email||'sem email')+'</small><small>'+(x.versao?'v'+esc(x.versao)+(x.plataforma?' · '+esc(x.plataforma):'')+' · '+(x.instalada?'instalada':'só browser')+' · '+x.aberturas+' abertura(s)':'sem registo')+'</small>'
+    +(old?'<span class="tag bad">desatualizada</span>':'')+'</div><div class="meta" style="text-align:right;white-space:nowrap">última abertura<br><b>'+ago(x.ultima)+'</b></div></div>';}).join('')||'<div class="meta">Sem resultados.</div>';
+  $('unum').textContent=a.length+' de '+D.uso.length+' conta(s)';
+}
+$('uf').onclick=e=>{const b=e.target.closest('[data-f]');if(b){fu=b.dataset.f;drawUsers();}};
+$('uq').oninput=drawUsers;
+$('ucsv').onclick=()=>csv('ringue-utilizadores.csv',['Email','Ginásio','Versão','Plataforma','Instalada','Modo','Última abertura','Primeira vez','Aberturas','Conta criada'],D.uso.map(x=>[x.email,x.nome,x.versao,x.plataforma,x.versao?(x.instalada?'sim':'não'):'',x.modo,fdt(x.ultima),fdt(x.primeira),x.aberturas,fdt(x.criada)]));
+
+/* ---------- landing ---------- */
+async function landing(){
+  chips($('fnper'),[[7,'7 dias'],[30,'30 dias'],[90,'90 dias']],per);
+  const d=await rpc('ringue_admin_landing',{p_dias:per});
+  const v=d.visita||0,ped=(d.pedido_whatsapp||0)+(d.pedido_email||0),pc=n=>v?(n*100/v).toFixed(1).replace('.',',')+'%':'—';
+  const L=[['Visitas à página',v],['Cliques em «Entrar»',d.entrar_app||0],['Pedidos por WhatsApp',d.pedido_whatsapp||0],['Pedidos por email',d.pedido_email||0],['Pedidos de demonstração (total)',ped]];
+  $('fnres').innerHTML=L.map(l=>'<div class="fun"><div class="l"><span>'+l[0]+'</span><b>'+l[1]+(l[0]!=='Visitas à página'?' <span class="meta">('+pc(l[1])+')</span>':'')+'</b></div><div class="barra"><span style="width:'+(v?Math.min(100,l[1]*100/v):0)+'%"></span></div></div>').join('');
+  $('lpativo').checked=!!(d.config&&d.config.ativo);$('lpmin').value=(d.config&&d.config.min)||0;
+}
+$('fnper').onclick=e=>{const b=e.target.closest('[data-f]');if(b){per=+b.dataset.f;landing().catch(x=>toast(erro(x),true));}};
+$('lpguardar').onclick=async()=>{try{
+  const r=await rpc('ringue_admin_contador_set',{p_ativo:$('lpativo').checked,p_min:Math.max(0,parseInt($('lpmin').value,10)||0)});
+  $('lpmsg').textContent=r==='ok'?'Guardado.':'Não foi possível guardar.';
+}catch(e){$('lpmsg').textContent=erro(e);}};
+
+/* ---------- erros ---------- */
+async function erros(){
+  const d=await rpc('ringue_admin_erros');
+  $('errres').innerHTML='<div class="meta">Últimos 7 dias, por versão: '+((d.por_versao||[]).map(v=>'v'+esc(v.versao)+' ×'+v.n).join(' · ')||'nenhum erro')+'</div>';
+  $('errlist').innerHTML=(d.recentes||[]).map(e=>'<div class="lin"><div class="t"><b>'+esc(e.mensagem)+'</b><small>v'+esc(e.versao||'?')+' · '+esc(e.origem||'')+'</small></div><div class="meta" style="white-space:nowrap">'+ago(e.quando)+'</div></div>').join('')||'<div class="meta">Sem erros registados.</div>';
+}
+
+/* ---------- equipa ---------- */
+const AC={equipa_juntar:'juntou à equipa',equipa_remover:'removeu da equipa',landing_contador:'alterou a frase da landing'};
+async function equipa(){
+  const d=await rpc('ringue_admin_equipa');
+  $('eqlist').innerHTML=(d.admins||[]).map(a=>'<div class="lin"><div class="t"><b>'+esc(a.email)+(a.eu?' <span class="tag ok">tu</span>':'')+'</b><small>desde '+fd(a.desde)+'</small></div>'+(a.eu?'':'<button class="btn bad" data-rm="'+esc(a.user_id)+'" data-em="'+esc(a.email)+'">Remover</button>')+'</div>').join('');
+  $('reglist').innerHTML=(d.log||[]).map(l=>'<div class="lin"><div class="t"><b>'+esc(l.quem||'—')+' '+esc(AC[l.acao]||l.acao)+'</b><small>'+esc(l.detalhe||'')+'</small></div><div class="meta" style="white-space:nowrap">'+fdt(l.quando)+'</div></div>').join('')||'<div class="meta">Ainda sem ações.</div>';
+}
+$('eqadd').onclick=async()=>{const m=$('eqmail').value.trim();if(!m)return;$('eqmsg').textContent='';
+  try{const r=await rpc('ringue_admin_equipa_add',{p_email:m});
+    $('eqmsg').textContent={ok:'Juntou-se à equipa.',ja:'Já é administrador.',sem_conta:'Não existe nenhuma conta do Ringue com esse email.'}[r]||'Não foi possível concluir.';
+    if(r==='ok'){$('eqmail').value='';equipa();}}catch(e){$('eqmsg').textContent=erro(e);}};
+$('eqlist').onclick=async e=>{const b=e.target.closest('[data-rm]');if(!b)return;
+  if(!await confirmar('Remover administrador','Remover '+b.dataset.em+' da equipa? Deixa de ter acesso a esta área.'))return;
+  try{const r=await rpc('ringue_admin_equipa_remover',{p_user:b.dataset.rm});toast(r==='ok'?'Removido.':'Não foi possível remover.',r!=='ok');equipa();}catch(x){toast(erro(x),true);}};
+})();
+</script>
+</body>
+</html>
