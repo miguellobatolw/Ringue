@@ -4,7 +4,7 @@
 // - NOVO: guarda também a biblioteca do Supabase e as fontes (CDN), para a app arrancar sem rede.
 // - Notificações push com leitura segura (não falha se o conteúdo não for JSON).
 // Para forçar a limpeza do cache em todos os aparelhos, sobe o número de CACHE.
-const CACHE = 'ringue-v7';
+const CACHE = 'ringue-v8';
 const CACHE_CTX = 'ringue-push-ctx'; // guarda os dados para religar as notificações com a app fechada
 const BASE = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
@@ -14,6 +14,13 @@ const EXTERNOS_BASE = [
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js',
   'https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap'
 ];
+
+// É uma página da própria app? (admin.html, landing.html, etc. não são)
+const eApp = (endereco) => {
+  const base = new URL(self.registration.scope).pathname;
+  const p = new URL(endereco).pathname;
+  return p === base || p === base + 'index.html';
+};
 
 // Aceita respostas normais e "opacas" (scripts/CSS de outro domínio sem CORS)
 const guardavel = (res) => res && (res.ok || res.type === 'opaque');
@@ -36,7 +43,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== CACHE_CTX).map(k => caches.delete(k))))
+      .then(ks => Promise.all(ks.filter(k => k.startsWith('ringue-') && k !== CACHE && k !== CACHE_CTX).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -66,8 +73,9 @@ self.addEventListener('fetch', (e) => {
   }
 
   const navegacao = req.mode === 'navigate';
-  // Todas as aberturas da app (incluindo links de sócio com ?g=...&s=...) usam a mesma cópia './'
-  const chave = navegacao ? './' : req;
+  // Todas as aberturas da app (incluindo links de sócio com ?g=...&s=...) usam a mesma cópia './'.
+  // As outras páginas têm cada uma a sua cópia, para não substituírem a da app.
+  const chave = !navegacao ? req : eApp(req.url) ? './' : url.origin + url.pathname;
 
   e.respondWith(
     fetch(req, { cache: 'no-cache' })   // revalida sempre (evita ficar com uma versão antiga em cache)
@@ -79,8 +87,7 @@ self.addEventListener('fetch', (e) => {
         return res;
       })
       .catch(() =>
-        caches.match(chave, { ignoreSearch: !navegacao ? false : true })
-          .then(r => r || (navegacao ? caches.match('./') : undefined))
+        caches.match(chave, { ignoreSearch: navegacao })
           .then(r => r || new Response('Sem ligação. Tenta de novo quando tiveres internet.', {
             status: 503,
             headers: { 'Content-Type': 'text/plain; charset=utf-8' }
@@ -160,7 +167,9 @@ self.addEventListener('notificationclick', (e) => {
   const url = (e.notification.data && e.notification.data.url) || './';
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-      .then(l => {
+      .then(todas => {
+        // Só janelas da app: o mesmo domínio pode ter outros sites e páginas
+        const l = todas.filter(c => eApp(c.url));
         // App já aberta: leva-a para o ecrã da notificação (ex.: conversa), não só para a frente
         if(l.length){
           const w = l[0];
