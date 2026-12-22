@@ -84,6 +84,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
  section{padding:52px 0}
 }
 @media(min-width:561px) and (max-width:860px){.g4{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){.nav-in{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -91,7 +92,10 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 
 <nav><div class="wrap">
   <a class="logo display" href="#topo"><i>R</i>RINGUE</a>
-  <a class="btn" href="#contacto">Pedir demonstração</a>
+  <div style="display:flex;gap:10px;align-items:center">
+    <a class="btn ghost nav-in" href="https://miguellobatolw.github.io/Ringue/">Entrar</a>
+    <a class="btn" href="#contacto">Pedir demonstração</a>
+  </div>
 </div></nav>
 
 <header class="wrap hero" id="topo">
@@ -104,6 +108,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
       <a class="btn ghost" href="#como">Ver como funciona</a>
     </div>
     <p class="note">Funciona no telemóvel · Sem instalar nada · Os teus sócios não precisam de criar conta</p>
+    <p class="note" id="cont" hidden style="margin-top:10px;color:var(--accent);font-weight:600"></p>
   </div>
   <div>
     <div class="phone" aria-label="Exemplo do ecrã de alertas">
@@ -200,17 +205,44 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 
 <footer><div class="wrap">
   <span class="logo display" style="font-size:20px">RINGUE</span>
-  <span>Gestão de ginásios · <a id="em2" href="#" style="text-decoration:underline">contacto</a></span>
+  <span>Contamos visitas de forma anónima, sem cookies · Gestão de ginásios · <a href="https://miguellobatolw.github.io/Ringue/" style="text-decoration:underline">Entrar na app</a> · <a id="em2" href="#" style="text-decoration:underline">contacto</a></span>
 </div></footer>
 
 <script>
 /* ===== CONFIGURA AQUI ===== */
 const WHATSAPP = '351900000000';        // número com indicativo, sem + nem espaços
-const EMAIL    = 'ola@exemplo.pt';      // email de contacto
+const EMAIL    = 'miguellobato.gt@gmail.com';      // email de contacto
 /* ========================== */
+
+/* Contagem anónima de visitas e cliques (sem cookies, sem IP) */
+const SB_URL = 'https://domcnmaljzgunxzndwys.supabase.co';
+const SB_KEY = 'sb_publishable_j-FGWfpfEiSoN4iMVwrR-w_BGOiNYbL';
+function rpc(fn, args){
+  return fetch(SB_URL + '/rest/v1/rpc/' + fn, {
+    method: 'POST', keepalive: true,
+    headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(args || {})
+  }).then(r => r.ok ? r.json() : null).catch(() => null);
+}
+const evento = t => rpc('ringue_landing_evento', { p_tipo: t });
+evento('visita');
+rpc('ringue_landing_contador').then(d => {
+  if(d && d.n){
+    const el = document.getElementById('cont');
+    el.textContent = d.n + (d.n === 1 ? ' ginásio já usa' : ' ginásios já usam') + ' o Ringue';
+    el.hidden = false;
+  }
+});
+document.addEventListener('click', e => {
+  const a = e.target.closest('a'); if(!a) return;
+  const h = a.getAttribute('href') || '';
+  if(h.indexOf('github.io/Ringue') >= 0) evento('entrar_app');
+  else if(h.indexOf('mailto:') === 0 || a.id === 'em' || a.id === 'em2') evento('pedido_email');
+});
 
 function enviar(e){
   e.preventDefault();
+  evento('pedido_whatsapp');
   const n = document.getElementById('n').value.trim();
   const g = document.getElementById('g').value.trim();
   const s = document.getElementById('s').value;

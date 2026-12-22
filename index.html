@@ -1669,7 +1669,7 @@
    a segurança vem das regras de acesso (RLS) do ficheiro supabase-setup.sql.
    NUNCA coloques aqui a chave "service_role".
 */
-const APP_VERSION = '2.3.0'; // sobe a cada atualização entregue
+const APP_VERSION = '2.4.0'; // sobe a cada atualização entregue
 const SUPABASE_URL = 'https://domcnmaljzgunxzndwys.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_j-FGWfpfEiSoN4iMVwrR-w_BGOiNYbL';
 const SB_CONFIGURADO = SUPABASE_URL.indexOf('https://') === 0 && SUPABASE_ANON_KEY.length > 40;
@@ -2248,10 +2248,24 @@ async function guardarNovaPassword(){
   showToast('Palavra-passe alterada ✔');
 }
 
+/* --- Administração: versão e utilização (1x por hora, só contas de gerente) --- */
+function registarUso(){
+  try{
+    if(!sb) return;
+    const k = 'ringue_uso_ts';
+    if(Date.now() - Number(localStorage.getItem(k) || 0) < 3600000) return;
+    const inst = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+    const ua = navigator.userAgent || '';
+    const plat = /android/i.test(ua) ? 'Android' : /iphone|ipad|ipod/i.test(ua) ? 'iOS' : /windows/i.test(ua) ? 'Windows' : /mac/i.test(ua) ? 'Mac' : /linux/i.test(ua) ? 'Linux' : 'Outro';
+    sb.rpc('ringue_registar_uso', { p_versao: APP_VERSION, p_plataforma: plat, p_instalada: !!inst, p_modo: inst ? 'app' : 'browser' })
+      .then(r => { if(!r.error) localStorage.setItem(k, String(Date.now())); });
+  }catch(_){}
+}
 async function iniciarSessao(user){
   USER_ID = user.id;
   CURRENT_USER = user.email || '';
   await loadData();
+  registarUso();
   await carregarPinsPT();
   renderAll();
   iniciarPollingChat();
@@ -3183,7 +3197,19 @@ function mensagemErro(e, acao){
   return 'Não foi possível' + a + ' (' + (c ? c + ' · ' : '') + ((e && e.message) || 'erro desconhecido').slice(0, 80) + ')';
 }
 const _logErros = [];
+const _errosEnviados = new Set();
+function enviarErroAdmin(acao, e){
+  try{
+    if(!sb || _errosEnviados.size >= 5) return;
+    const msg = [e && e.code, e && e.message].filter(Boolean).join(' · ').replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email]').slice(0, 200);
+    const chave = acao + '|' + msg;
+    if(!msg || _errosEnviados.has(chave)) return;
+    _errosEnviados.add(chave);
+    sb.rpc('ringue_registar_erro', { p_versao: APP_VERSION, p_origem: String(acao || '').slice(0, 80), p_msg: msg });
+  }catch(_){}
+}
 function registarLogErro(acao, e){
+  enviarErroAdmin(acao, e);
   try{
     _logErros.push(new Date().toLocaleTimeString('pt-PT') + ' · ' + acao + ' · ' + [e && e.code, e && e.message, e && e.details, e && e.hint].filter(Boolean).join(' | '));
     if(_logErros.length > 8) _logErros.shift();
